@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="../guide/logo.svg" type="image/svg+xml">
+<script>try{var t=localStorage.getItem("ipp-guide-theme");if(/^(light|light-grey|dark-grey|dark|terminal)$/.test(t))document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+<title>i++ Developer Wiki</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../guide/guide.css">
+<link rel="stylesheet" href="wiki.css">
+</head>
+<body>
+
+<main class="wrap">
+  <section>
+    <p class="eyebrow">Developer wiki</p>
+    <h1>Working on the i++ compiler</h1>
+    <p class="lede">This wiki explains how the reference compiler for i++ is built: which parts it has, what each part does and why it is built that way. It is for developers who want to learn how the compiler works and find their way into the code.</p>
+  </section>
+
+  <h2 id="what-this-wiki-is">What this wiki is</h2>
+  <p>The reference compiler translates i++ source files into a Windows program (<code>.exe</code>, x86-64). It is written in Java and lives in the repository <a href="https://github.com/ippLang/CompilerInfrastructure">ippLang/CompilerInfrastructure</a>.</p>
+  <p>The wiki <strong>explains</strong>; it does not set rules. Two documents are binding:</p>
+  <ul>
+    <li>the <a href="https://github.com/ippLang/CompilerInfrastructure/blob/ipp-reference/src/main/java/org/example/compiler/frontend/ipp/ipp-Specification.md">i++ specification</a> (English) for the language itself, and</li>
+    <li>the <a href="https://github.com/ippLang/CompilerInfrastructure/blob/ipp-reference/docs/superpowers/specs/2026-10-28-ipp-reference-compiler-design.md">design of the reference compiler</a> (German) for how the compiler is built.</li>
+  </ul>
+  <p>Where this wiki and one of those documents say different things, the document applies, and the wiki is wrong.</p>
+
+  <h2 id="how-to-read-it">How to read it</h2>
+  <p>Start with <a href="architecture.html">Architecture</a>. It shows the whole way from a source file to an <code>.exe</code>, one stage after the other, and says for every stage how far it is built today. The other pages go deeper into one stage or one topic each.</p>
+  <p>Most pages are still placeholders. Each one says what it will explain once it is written.</p>
+
+  <h2 id="pages">Pages</h2>
+  <ol class="toc">
+    <li><a href="architecture.html"><span class="n">1</span><span><strong>Architecture</strong><small>The pipeline from source file to .exe, the status of every stage, the build stages M0 to M12</small></span></a></li>
+    <li><a href="getting-started.html"><span class="n">2</span><span><strong>Getting started</strong><small>Placeholder: build, run the tests, branches</small></span></a></li>
+    <li><a href="code-map.html"><span class="n">3</span><span><strong>Code map</strong><small>Placeholder: every package and its important classes</small></span></a></li>
+    <li><a href="frontend.html"><span class="n">4</span><span><strong>Frontend</strong><small>Placeholder: lexer, preprocessor, parser, AST, loading modules</small></span></a></li>
+    <li><a href="analyzer.html"><span class="n">5</span><span><strong>Analyzer</strong><small>Placeholder: the five steps of semantic analysis</small></span></a></li>
+    <li><a href="ir.html"><span class="n">6</span><span><strong>IR</strong><small>Placeholder: the SSA intermediate representation and its text form</small></span></a></li>
+    <li><a href="middle-end.html"><span class="n">7</span><span><strong>Middle end</strong><small>Placeholder: pass manager, mem2reg, optimisation levels</small></span></a></li>
+    <li><a href="backend.html"><span class="n">8</span><span><strong>Backend x86-64</strong><small>Placeholder: instruction selection, register allocation, the encoder</small></span></a></li>
+    <li><a href="object-and-linker.html"><span class="n">9</span><span><strong>Object files and linker</strong><small>Placeholder: COFF, relocations, imports, PE32+</small></span></a></li>
+    <li><a href="runtime.html"><span class="n">10</span><span><strong>Runtime and standard library</strong><small>Placeholder: program entry, memory layout, std modules</small></span></a></li>
+    <li><a href="driver.html"><span class="n">11</span><span><strong>Driver (ippc)</strong><small>Placeholder: the command line and how it runs the stages</small></span></a></li>
+    <li><a href="generator.html"><span class="n">12</span><span><strong>Code generator</strong><small>Placeholder: the generator module and its change lists</small></span></a></li>
+    <li><a href="testing.html"><span class="n">13</span><span><strong>Testing</strong><small>Placeholder: .ipp test files, stage markers, the test harness</small></span></a></li>
+    <li><a href="contributing.html"><span class="n">14</span><span><strong>Contributing</strong><small>Placeholder: workflow, branches, pull requests, hooks</small></span></a></li>
+  </ol>
+
+  <h2 id="sources">Sources</h2>
+  <p>The wiki describes the branch <code>ipp-reference</code> of the compiler repository. Every page with content says which state of the code it describes; placeholder pages describe nothing yet. The design document is in German; the wiki quotes it in English.</p>
+  <p>The language itself is explained in the <a href="../guide/index.html">i++ Language Guide</a>.</p>
+
+  <nav class="pager" aria-label="Page navigation">
+    <a class="next" href="architecture.html"><span>Next</span><strong>1 · Architecture</strong></a>
+  </nav>
+</main>
+
+<script src="layout.js"></script>
+<script src="../guide/guide.js"></script>
+</body>
+</html>
