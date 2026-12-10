@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="../guide/logo.svg" type="image/svg+xml">
+<script>try{var t=localStorage.getItem("ipp-guide-theme");if(/^(light|light-grey|dark-grey|dark|terminal)$/.test(t))document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+<title>Architecture · i++ Developer Wiki</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../guide/guide.css">
+<link rel="stylesheet" href="wiki.css">
+</head>
+<body>
+
+<main class="wrap">
+  <section>
+    <p class="eyebrow">Developer wiki · 1</p>
+    <h1>Architecture</h1>
+    <p class="lede">How the reference compiler turns i++ source files into a Windows program: the stages one after the other, what each stage does, why it is built that way, and how far it is built today.</p>
+  </section>
+
+  <div class="box">
+    <p class="label">Source and state</p>
+    <p>This page explains section 6 of the <a href="https://github.com/ippLang/CompilerInfrastructure/blob/ipp-reference/docs/superpowers/specs/2026-10-28-ipp-reference-compiler-design.md">design of the reference compiler</a> (German). The design is binding; where this page says something different, the design applies. The status of the stages describes the branch <code>ipp-reference</code> at commit <code>fe3eea1</code> (10 December 2026).</p>
+  </div>
+
+  <h2 id="the-pipeline">The pipeline</h2>
+  <p>The compiler works in stages. Each stage takes the result of the stage before it and hands its own result to the next one. Each stage is a package of its own, or a group of classes of its own.</p>
+  <ol class="pipe" aria-label="Stages of the compiler, in order">
+    <li><span class="stage">Lexer</span><span class="out">source text → tokens</span><span class="pkg">frontend.ipp.IppLexer</span><span class="st partly">partly built</span></li>
+    <li><span class="stage">Preprocessor</span><span class="out">tokens → tokens</span><span class="pkg">frontend.ipp.IppPreprocessor</span><span class="st skeleton">skeleton</span></li>
+    <li><span class="stage">Parser</span><span class="out">tokens → AST, one per module</span><span class="pkg">frontend.ipp.IppParser</span><span class="st skeleton">skeleton</span></li>
+    <li><span class="stage">Analyzer</span><span class="out">all modules together → checked AST, symbols and types</span><span class="pkg">frontend.ipp.IppAnalyzer</span><span class="st skeleton">skeleton</span></li>
+    <li><span class="stage">IR generator</span><span class="out">checked AST → IR in SSA form</span><span class="pkg">frontend.ipp.IppIrGenerator</span><span class="st skeleton">skeleton</span></li>
+    <li><span class="stage">Pass pipeline</span><span class="out">IR → optimised IR</span><span class="pkg">middleend</span><span class="st interfaces">interfaces only</span></li>
+    <li><span class="stage">Backend x86-64</span><span class="out">IR → machine code</span><span class="pkg">backend</span><span class="st interfaces">interfaces only</span></li>
+    <li><span class="stage">COFF writer</span><span class="out">machine code → .obj</span><span class="pkg">object</span><span class="st interfaces">interfaces only</span></li>
+    <li><span class="stage">Linker</span><span class="out">.obj files and the runtime object → .exe (PE32+)</span><span class="pkg">linker</span><span class="st interfaces">interfaces only</span></li>
+  </ol>
+  <p>All package names start with <code>org.example.compiler.</code>, which is left out here. The finished <code>.exe</code> imports <code>kernel32.dll</code>, and any DLL that the program names itself (see <a href="#object-files-and-linker">Object files and linker</a>).</p>
+
+  <h2 id="status">Status of the stages</h2>
+  <p>Every stage has one of five labels. They describe the code on <code>ipp-reference</code> at commit <code>fe3eea1</code>, not the plan.</p>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Label</th><th>Meaning</th></tr></thead>
+      <tbody>
+        <tr><td><span class="st built">built</span></td><td>The stage does everything the design asks of it, and its tests pass.</td></tr>
+        <tr><td><span class="st partly">partly built</span></td><td>The class exists and does part of its work; some parts are still marked <code>TODO</code>.</td></tr>
+        <tr><td><span class="st skeleton">skeleton</span></td><td>The class exists, but its methods still throw <code>UnsupportedOperationException</code>.</td></tr>
+        <tr><td><span class="st interfaces">interfaces only</span></td><td>The package has Java interfaces that fix the shape of the stage, plus some records and enums for its data; no class implements the stage itself yet.</td></tr>
+        <tr><td><span class="st planned">planned</span></td><td>The design describes the part; there is no code for it yet.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>No stage is <em>built</em> yet. On 10 December 2026 the current build stage is M0, which updates the specification, the tests and the guide before code is written (see <a href="#build-stages">Build stages</a>). The current build stage is recorded in the file <code>src/test/resources/ipp/current-stage.txt</code> of the compiler repository.</p>
+
+  <h2 id="frontend">Frontend <span class="st partly">partly built</span></h2>
+  <p>The frontend reads source files and turns them into a syntax tree. Its general interfaces (<code>Lexer</code>, <code>Preprocessor</code>, <code>Parser</code>, <code>SemanticAnalyzer</code>, <code>IrGenerator</code>, <code>Token</code>, <code>TokenStream</code>) are in <code>frontend</code>; the classes for i++ are in <code>frontend.ipp</code>.</p>
+  <h3 id="lexer">Lexer <span class="st partly">partly built</span></h3>
+  <p>The lexer cuts the source text into tokens: keywords, names, literals, operators. <code>IppLexer</code> and <code>LexerState</code> exist and are being completed. The lexer decides with a <code>switch</code> over the first character of a token and uses helper methods such as <code>number()</code> and <code>identifierKeyword()</code>. That structure stays.</p>
+  <h3 id="preprocessor">Preprocessor <span class="st skeleton">skeleton</span></h3>
+  <p><code>IppPreprocessor</code> works on tokens, not on text, as section 16 of the specification describes. It returns a <code>TokenStream</code> again, so the parser does not need to know whether a preprocessor ran.</p>
+  <h3 id="parser">Parser and AST <span class="st skeleton">skeleton</span></h3>
+  <ul>
+    <li><strong>Recursive descent.</strong> Expressions go through a table of operator precedence. The table also enforces the rule that some operators may not be mixed without parentheses: two operators without a fixed order between them are an error.</li>
+    <li><strong>No C-style cast.</strong> A cast in i++ is written <code>cast&lt;T&gt;(x)</code>; there is no cast of the form <code>(T) x</code>. So <code>( … )</code> in an expression is always a parenthesised expression. This keeps the parser simple.</li>
+    <li><strong>After a syntax error</strong> the parser skips tokens up to and including the next <code>;</code>, or up to just before the next <code>}</code>, whichever comes first. The <code>}</code> then closes the surrounding block, and the parser goes on with the next statement or declaration. It reports no further parser error until it has read a <code>;</code> or <code>}</code> that it did not skip, so that one mistake does not produce a flood of follow-up errors.</li>
+    <li><strong>The AST</strong> consists of immutable Java records under <code>frontend.ipp.ast</code>, grouped by sealed interfaces (<code>Declaration</code>, <code>Statement</code>, <code>Expression</code>, <code>TypeNode</code>). Every node carries its <code>SourceSpan</code>, so every error message can point to the right place. Today only the record <code>Program</code> exists.</li>
+  </ul>
+  <h3 id="modules">Programs of several modules <span class="st planned">planned</span></h3>
+  <p>A <code>ModuleLoader</code> will read every <code>.ipp</code> file under the source folder; each file is one module of the program. Modules of the standard library are loaded when a loaded module imports them. Parser and analyzer run over all modules together, because modules may import each other in a cycle.</p>
+
+  <h2 id="analyzer">Analyzer <span class="st skeleton">skeleton</span></h2>
+  <p>The analyzer checks that the program follows the rules of the specification. It runs in five steps. Each step is a class of its own, and they run in this order, because each step needs what the steps before it found out:</p>
+  <ol>
+    <li><strong>Collect declarations:</strong> modules, classes, functions, constants, labels. Report duplicate names where overloading is not allowed.</li>
+    <li><strong>Resolve types:</strong> imports, visibility, inheritance, cycles, the rules for <code>override</code>. After that, report functions, methods and constructors with the same parameter types as duplicates.</li>
+    <li><strong>Check types</strong> of expressions and statements, including the ranges of literals, overload resolution (also with generic candidates and inferred type arguments) and <code>ref</code>. The body of a generic function or class is checked once here, against its constraints.</li>
+    <li><strong>Flow analysis:</strong> a return on every path, the rules for <code>goto</code>, variables that are <code>null</code> on some or on every path, use after <code>delete</code>, proven downcasts, cycles in static initialisation, indexes outside a known length.</li>
+    <li><strong>Generics:</strong> make one copy for every combination of type arguments that is used. A copy is not checked again: its calls are not resolved anew, and warnings come only from the generic body.</li>
+  </ol>
+  <p>The result is the AST plus two tables that the IR generator reads: symbol → declaration and expression → type.</p>
+
+  <h2 id="ir">IR <span class="st interfaces">interfaces only</span></h2>
+  <p>The intermediate representation (IR) sits between the language and the machine. It is in SSA form and close to LLVM IR. The interfaces are in <code>ir</code> (for example <code>IrModule</code>, <code>IrFunction</code>, <code>BasicBlock</code>, <code>Instruction</code>, <code>IrBuilder</code>); the implementations will go to <code>ir.impl</code>.</p>
+  <ul>
+    <li>The IR generator first gives <strong>every local variable a stack slot</strong> (<code>alloca</code>). The pass <code>mem2reg</code> then turns these slots into SSA values with phi nodes. Clang does the same; it keeps the IR generator simple, because it does not have to build SSA form itself.</li>
+    <li>An <code>IrPrinter</code> writes the IR as text in a form similar to LLVM, for <code>--emit=ir</code> and for tests.</li>
+    <li>Every copy of a generic function or class becomes functions of its own, with a unique name (name mangling).</li>
+  </ul>
+
+  <h2 id="middle-end">Middle end <span class="st interfaces">interfaces only</span></h2>
+  <p>A <code>PassManager</code> in <code>middleend</code> runs passes over the IR. Which passes run depends on the optimisation level:</p>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Level</th><th>Passes</th></tr></thead>
+      <tbody>
+        <tr><td><code>-O0</code></td><td>only <code>mem2reg</code></td></tr>
+        <tr><td><code>-O1</code></td><td>in addition constant folding, removing dead code, simplifying the control flow</td></tr>
+        <tr><td><code>-O2</code></td><td>for now the same passes as <code>-O1</code></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>These passes need a dominator tree and a check that the IR is well formed (<code>DominatorTree</code>, <code>IrVerifier</code>). Build stage M3 builds the pass manager and <code>mem2reg</code>; the passes for <code>-O1</code> follow in M12. Until then <code>-O1</code> runs the same passes as <code>-O0</code>.</p>
+
+  <h2 id="backend">Backend x86-64 <span class="st interfaces">interfaces only</span></h2>
+  <p>The backend in <code>backend</code> turns IR into machine code for x86-64 on Windows.</p>
+  <ul>
+    <li><strong>Calling convention Win64:</strong> registers are given by the <em>position</em> of an argument. The first argument goes into <code>rcx</code> (integer, pointer) or <code>xmm0</code> (floating point), the second into <code>rdx</code> or <code>xmm1</code>, the third into <code>r8</code> or <code>xmm2</code>, the fourth into <code>r9</code> or <code>xmm3</code>; from the fifth on, arguments go on the stack. Example: <code>f(i32 a, f64 b)</code> passes <code>a</code> in <code>rcx</code> and <code>b</code> in <code>xmm1</code>. Unlike System V on Linux, integer and floating-point registers are not counted separately. In addition: 32 bytes of shadow space, a stack aligned to 16 bytes before every call, the result in <code>rax</code> or <code>xmm0</code>.</li>
+    <li><strong>Instruction selection:</strong> one fixed pattern per IR instruction, using virtual registers.</li>
+    <li><strong>Register allocation:</strong> linear scan; values that do not fit are spilled to the stack.</li>
+    <li><strong>Frame:</strong> prologue and epilogue with <code>rbp</code>, saving the callee-saved registers.</li>
+    <li><strong>Output:</strong> an x86-64 encoder of its own writes the bytes of the instructions. An <code>AsmPrinter</code> writes the same code in Intel syntax, for <code>--emit=asm</code> and for reading.</li>
+  </ul>
+
+  <h2 id="object-files-and-linker">Object files and linker <span class="st interfaces">interfaces only</span></h2>
+  <p>The compiler writes and links its own object files; it needs no external assembler or linker.</p>
+  <ul>
+    <li><strong>COFF writer</strong> (<code>object</code>): writes the sections <code>.text</code>, <code>.rdata</code>, <code>.data</code> and <code>.bss</code>, with symbols and relocations (<code>REL32</code>, <code>ADDR64</code>).</li>
+    <li><strong>Linker</strong> (<code>linker</code>): reads the compiler's own COFF files (the program and the runtime), resolves symbols, places the sections, applies the relocations and builds the import table. The import table lists the functions that the program takes from DLLs through <code>DLL_PATH</code> and <code>import_from</code>, and the functions the runtime takes from <code>kernel32.dll</code>. Import libraries (<code>.lib</code>) are not needed, because the compiler knows from <code>DLL_PATH</code> which DLL provides a function.</li>
+    <li><strong>PE32+ writer:</strong> header, section table, entry point.</li>
+  </ul>
+
+  <h2 id="runtime-and-standard-library">Runtime and standard library <span class="st planned">planned</span></h2>
+  <ul>
+    <li><strong>Program entry:</strong> at first (build stage M3) the compiler generates the entry directly as IR: call <code>main</code> and pass its result to <code>ExitProcess</code>. M5 adds the arguments: <code>GetCommandLineW</code>, split into arguments, convert to UTF-8 with <code>WideCharToMultiByte</code>, call <code>main(argc, argv)</code>. From M10 on, the entry is written in i++.</li>
+    <li><strong>Standard library:</strong> written in i++, under <code>src/main/stdlib/</code> (folder <code>std/</code> and file <code>std.ipp</code>). The modules a program uses are compiled into its <code>.exe</code>; nothing is copied next to it.</li>
+    <li><strong>Memory layout</strong> (an implementation detail; a program cannot observe it except through undefined behaviour): an object starts with a pointer to the vtable of its class, followed by its fields in the order of declaration. An array stores its length (<code>i64</code>) right before its first element, and a reference to an array points to the first element. This holds for every array, wherever it lives: on the heap, in a stack frame, as a field of an object or in static data. Memory on the heap comes from <code>HeapAlloc</code> and <code>HeapFree</code>.</li>
+    <li><strong>Runtime errors:</strong> a message on the error output, then <code>ExitProcess(70)</code>.</li>
+  </ul>
+
+  <h2 id="driver">Driver <span class="st interfaces">interfaces only</span></h2>
+  <p>The command-line program <code>ippc</code> will run the stages one after the other. It does not exist yet. Today the package <code>driver</code> holds only the interfaces and records <code>CompilerDriver</code>, <code>CompilerInvocation</code>, <code>CompilationResult</code> and the registries for frontends and backends. The design plans this command line:</p>
+  <pre><code>ippc &lt;source folder&gt; -o &lt;output file&gt; [--emit=ir|asm|obj|exe] [-O0|-O1|-O2] [--stdlib &lt;path&gt;] [--path &lt;folder&gt;]</code></pre>
+  <p>Here <code>[ … ]</code> means "optional" and <code>|</code> means "one of these"; both are not typed. Words in angle brackets are placeholders. <code>-o</code> is required. Without <code>--emit</code> the output is an <code>exe</code>, without <code>-O…</code> the level is <code>-O0</code>. <code>ippc</code> always compiles for Windows on x86-64, also when it runs on another system.</p>
+  <p>Errors and warnings go to the error output, one line each: <code>&lt;file&gt;:&lt;line&gt;: &lt;message&gt;</code>. The exit code is 0 when no error was reported (warnings do not count), 1 for errors in the program and 2 for wrong command-line arguments.</p>
+
+  <h2 id="shared-building-blocks">Shared building blocks</h2>
+  <ul>
+    <li><strong><code>common</code></strong> holds what every stage uses: <code>CompilerOptions</code>, <code>CompilationContext</code>, diagnostics (<code>Diagnostic</code>, <code>DiagnosticReporter</code>), source files (<code>SourceFile</code>, <code>FileSource</code>), positions (<code>SourceSpan</code>), the target (<code>TargetTriple</code>) and the enums <code>EmitKind</code> and <code>OptimizationLevel</code>.</li>
+    <li><strong>The Gradle module <code>generator</code></strong> is not part of the compiler. It is a tool for the people (and agents) who build the compiler: it creates and changes source files from short descriptions and change lists, so that repetitive text does not have to be written by hand. It has its own page: <a href="generator.html">Code generator</a>.</li>
+  </ul>
+
+  <h2 id="build-stages">Build stages</h2>
+  <p>The compiler is not built stage by stage from left to right. First one thin path goes through every stage (M3), then the language features are added one group at a time. Every build stage ends with all of its tests passing.</p>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Stage</th><th>Content</th></tr></thead>
+      <tbody>
+        <tr><td>M0</td><td>Texts: specification, tests and guide are brought up to date; hardly any code</td></tr>
+        <tr><td>M1</td><td>Lexer complete</td></tr>
+        <tr><td>M2</td><td>Preprocessor</td></tr>
+        <tr><td>M3</td><td>The thin path: <code>fn i64 main() { return 42; }</code> becomes an <code>.exe</code> with exit code 42; every stage exists in its simplest form</td></tr>
+        <tr><td>M4</td><td>Expressions, all number types, casts, variables, constants, control flow, labels and <code>goto</code>, functions, overloading</td></tr>
+        <tr><td>M5</td><td>Arrays, <code>str</code>, <code>u8[]</code>, <code>print</code> and <code>println</code>, the first imports from the standard library, pointers, <code>main(argc, argv)</code></td></tr>
+        <tr><td>M6</td><td>Classes: fields, methods, constructors, destructors, inheritance, virtual calls, interfaces, static members, downcasts, <code>with</code></td></tr>
+        <tr><td>M7</td><td>Modules, packages, visibility, all other imports, import cycles</td></tr>
+        <tr><td>M8</td><td>Generics with constraints and variable type lists</td></tr>
+        <tr><td>M9</td><td>Reference parameters and <code>ref</code>, lambdas, function and method pointers</td></tr>
+        <tr><td>M10</td><td><code>DLL_PATH</code> and <code>import_from</code> for any DLL</td></tr>
+        <tr><td>M11</td><td>Threads, <code>synchronized</code>, <code>volatile</code>, thread-safe lazy statics</td></tr>
+        <tr><td>M12</td><td>Optimisations for <code>-O1</code> and <code>-O2</code>, remaining warnings, clean-up</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>The binding table, with the exact condition for "finished", is in section 5 of the design.</p>
+
+  <nav class="pager" aria-label="Page navigation">
+    <a href="index.html"><span>Back to</span><strong>Overview</strong></a>
+    <a class="next" href="getting-started.html"><span>Next</span><strong>2 · Getting started</strong></a>
+  </nav>
+</main>
+
+<script src="layout.js"></script>
+<script src="../guide/guide.js"></script>
+</body>
+</html>

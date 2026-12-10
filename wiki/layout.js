@@ -1,26 +1,28 @@
-// Shared page frame, built on every page from one place: the top bar with search and theme menu,
-// the chapter column (a drawer on small screens), "On this page", the # links at the headings and the footer.
-// CHAPTERS lists every page with its h2 sections as [id, title]. The first entry is the start page (no number).
-// To add or rename a chapter or a section, edit CHAPTERS below. On the page that is open, the section list
+// Frame of the developer wiki: an adapted copy of guide/layout.js (top bar with search and theme menu,
+// page column, "On this page", the # links at the headings and the footer).
+// CHAPTERS lists every wiki page with its h2 sections as [id, title]. The first entry is the start page (no number).
+// To add or rename a page or a section, edit CHAPTERS below. On the page that is open, the section list
 // is always read from the page itself, so a missing entry here only shows on the other pages.
-// The search list (keywords, types, operators, directives, terms, all headings) is in terms.js.
+// The search covers every page and section listed in CHAPTERS. The theme is shared with the guide.
 (function () {
   var CHAPTERS = [
-    ["index.html", "Overview", [["your-first-program", "Your first program"], ["chapters", "Chapters"], ["at-a-glance", "At a glance"], ["terms", "Words with a fixed meaning"], ["about-this-version", "About this version"]]],
-    ["basics.html", "Basics", [["source-files", "Source files"], ["whitespace-and-comments", "Whitespace and comments"], ["identifiers", "Identifiers"], ["keywords", "Keywords"], ["operators-and-punctuation", "Operators and punctuation"], ["preprocessor-directives", "Preprocessor directives"]]],
-    ["literals.html", "Literals", [["integers", "Integers"], ["floating-point-numbers", "Floating-point numbers"], ["characters", "Characters"], ["strings", "Strings"], ["escape-sequences", "Escape sequences"]]],
-    ["types.html", "Types", [["the-built-in-types", "The built-in types"], ["no-implicit-conversions", "No implicit conversions"], ["never-mix-signed-and-unsigned", "Never mix signed and unsigned"], ["literals-adapt", "Literals adapt"], ["arithmetic", "Arithmetic"], ["bool-and-comparisons", "bool and comparisons"], ["the-conditional-operator", "The conditional operator"], ["switch-and-match-expressions", "switch and match expressions"]]],
-    ["variables.html", "Variables and functions", [["variables", "Variables"], ["constants", "Constants"], ["functions", "Functions"], ["overloading", "Overloading"], ["lambdas", "Lambdas"], ["main", "The main function"]]],
-    ["statements.html", "Statements", [["changing-variables", "Changing variables"], ["if-and-else", "if and else"], ["switch", "switch"], ["match", "match"], ["switch-and-match-expressions", "switch and match expressions"], ["loops", "Loops"], ["return", "return"], ["defer", "defer"], ["labels-and-goto", "Labels and goto"], ["precedence", "Operator precedence"], ["the-conditional-operator", "The conditional operator"], ["bit-operators", "Bit operators"], ["shifts-and-rotations", "Shifts and rotations"], ["short-circuit-evaluation", "Short-circuit evaluation"]]],
-    ["arrays.html", "Arrays", [["owned-arrays", "Owned arrays"], ["object-references-to-arrays", "Object references to arrays"], ["arrays-created-with-new", "Arrays created with new"], ["patterns", "Patterns"], ["reading-and-writing-elements", "Reading and writing elements"], ["length", "Length"], ["going-through-all-elements", "Going through all elements"], ["delete", "delete"], ["utf-8-strings-are-byte-arrays", "UTF-8 strings are byte arrays"], ["text-str", "Text: str"]]],
-    ["pointers.html", "Pointers", [["address-and-value", "Address and value"], ["why-pointers-are-useful", "Why pointers are useful"], ["pointer-to-pointer", "Pointer to pointer"], ["pointers-and-arrays", "Pointers and arrays"], ["rules", "Rules"], ["pointer-arithmetic-and-indexing", "Pointer arithmetic and indexing"], ["null", "null"], ["warnings", "Warnings"], ["the-arguments-of-main", "The arguments of main"], ["pointers-to-objects", "Pointers to objects"]]],
-    ["classes.html", "Classes and with", [["classes", "Classes"], ["who-can-see-a-member", "Who can see a member"], ["inheritance", "Inheritance"], ["abstract-and-final", "abstract and final"], ["interfaces", "Interfaces"], ["static-members", "Static members"], ["downcasts", "Downcasts"], ["type-patterns-in-switch", "Type patterns in switch"], ["the-with-block", "The with block"]]],
-    ["modules.html", "Modules", [["one-file-is-one-module", "One file is one module"], ["who-can-see-a-declaration", "Who can see a declaration"], ["importing-a-module", "Importing a module"], ["modules-may-import-each-other", "Modules may import each other"], ["why-there-are-no-header-files", "Why there are no header files"]]],
-    ["threads.html", "Threads", [["why-shared-variables-need-protection", "Why shared variables need protection"], ["synchronized-variables", "synchronized variables"], ["synchronized-blocks", "synchronized blocks"], ["synchronized-methods", "synchronized methods"], ["volatile", "volatile"], ["synchronized-volatile", "synchronized volatile"], ["where-they-may-stand", "Where they may stand"], ["starting-threads", "Starting threads"]]],
-    ["preprocessor.html", "Preprocessor", [["what-the-preprocessor-does", "What the preprocessor does"], ["choosing-code-for-the-target", "Choosing code for the target"], ["define", "#define"], ["ifdef-and-ifndef", "#ifdef and #ifndef"], ["native", "Native libraries"]]],
-    ["reference.html", "Reference", [["keywords", "Keywords"], ["operators", "Operators"], ["built-in-functions", "Built-in functions"], ["open-questions", "Open questions"]]]
+    ["index.html", "Overview", [["what-this-wiki-is", "What this wiki is"], ["how-to-read-it", "How to read it"], ["pages", "Pages"], ["sources", "Sources"]]],
+    ["architecture.html", "Architecture", [["the-pipeline", "The pipeline"], ["status", "Status of the stages"], ["frontend", "Frontend"], ["analyzer", "Analyzer"], ["ir", "IR"], ["middle-end", "Middle end"], ["backend", "Backend x86-64"], ["object-files-and-linker", "Object files and linker"], ["runtime-and-standard-library", "Runtime and standard library"], ["driver", "Driver"], ["shared-building-blocks", "Shared building blocks"], ["build-stages", "Build stages"]]],
+    ["getting-started.html", "Getting started", []],
+    ["code-map.html", "Code map", []],
+    ["frontend.html", "Frontend", []],
+    ["analyzer.html", "Analyzer", []],
+    ["ir.html", "IR", []],
+    ["middle-end.html", "Middle end", []],
+    ["backend.html", "Backend x86-64", []],
+    ["object-and-linker.html", "Object files and linker", []],
+    ["runtime.html", "Runtime and standard library", []],
+    ["driver.html", "Driver (ippc)", []],
+    ["generator.html", "Code generator", []],
+    ["testing.html", "Testing", []],
+    ["contributing.html", "Contributing", []]
   ];
-  var VERSION = "version 1 (draft)";
+  var VERSION = "first draft";
 
   var current = location.pathname.split("/").pop() || "index.html";
   var currentNo = -1;
@@ -48,13 +50,14 @@
     up: '<path d="M12 19V5M6 11l6-6 6 6"/>',
     check: '<path d="M5 12.5l4.2 4.2L19 7"/>',
     chev: '<path d="M7 10l5 5 5-5"/>',
-    term: '<path d="M4 17l6-5-6-5M12 19h8"/>'
+    term: '<path d="M4 17l6-5-6-5M12 19h8"/>',
+    home: '<path d="M4 11l8-7 8 7"/><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/>'
   };
 
-  // Headings of the open page (text without the "Draft" badge).
+  // Headings of the open page (text without status labels and badges).
   function headingText(h) {
     var c = h.cloneNode(true);
-    var extra = c.querySelectorAll(".badge, .anchor");
+    var extra = c.querySelectorAll(".badge, .st, .anchor");
     for (var n = 0; n < extra.length; n++) extra[n].parentNode.removeChild(extra[n]);
     return c.textContent.replace(/\s+/g, " ").trim();
   }
@@ -83,8 +86,8 @@
   // Which chapters are folded open is kept per browser tab: every click on a fold button is stored.
   // A chapter that is reached from another page opens by itself, without storing that; on a reload
   // of the same page the stored choice counts.
-  var OPEN_KEY = "ipp-guide-open";
-  var LAST_KEY = "ipp-guide-last";
+  var OPEN_KEY = "ipp-wiki-open";
+  var LAST_KEY = "ipp-wiki-last";
   var THEME_KEY = "ipp-guide-theme";
   var openSet = {};
   var lastPage = null;
@@ -120,12 +123,15 @@
   bar.innerHTML =
     '<div class="topbar-in">' +
     '<div class="id">' +
-    '<button class="icon-btn menu" type="button" aria-expanded="false" aria-controls="guide-sidebar" aria-label="Chapters">' + icon(ICONS.menu, 20) + "</button>" +
-    '<a class="brand" href="index.html" aria-label="i++ guide home"><img src="logo.svg" alt=""><b>Language Guide</b></a>' +
+    '<button class="icon-btn menu" type="button" aria-expanded="false" aria-controls="guide-sidebar" aria-label="Pages">' + icon(ICONS.menu, 20) + "</button>" +
+    '<a class="brand" href="index.html" aria-label="i++ developer wiki home"><img src="../guide/logo.svg" alt=""><b>Developer Wiki</b></a>' +
     '<span class="ver">' + VERSION + "</span></div>" +
     '<button class="find-open" type="button" aria-haspopup="dialog" aria-controls="guide-search">' + icon(ICONS.search, 17) +
-    "<span>Search keywords, operators, sections…</span><kbd>" + (isMac ? "⌘" : "Ctrl") + " K</kbd></button>" +
-    '<div class="tools"><div class="theme-pick">' +
+    "<span>Search pages and sections…</span><kbd>" + (isMac ? "⌘" : "Ctrl") + " K</kbd></button>" +
+    '<div class="tools">' +
+    // Link to the main page of ipplang.github.io, which leads to the guide and to the developer wiki
+    '<a class="icon-btn home-link" href="../index.html" title="ippLang home" aria-label="ippLang home">' + icon(ICONS.home, 18) + "</a>" +
+    '<div class="theme-pick">' +
     '<button class="icon-btn theme-btn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="guide-theme-menu"></button>' +
     '<div class="theme-menu" id="guide-theme-menu" role="menu" aria-label="Theme" hidden></div></div></div>' +
     "</div>";
@@ -133,11 +139,11 @@
   var side = document.createElement("nav");
   side.className = "sidebar";
   side.id = "guide-sidebar";
-  side.setAttribute("aria-label", "Chapters");
+  side.setAttribute("aria-label", "Pages");
   side.innerHTML =
-    '<div class="side-head"><a class="brand" href="index.html"><img src="logo.svg" alt="i++"></a>' +
-    '<button class="icon-btn side-close" type="button" aria-label="Close chapters">' + icon(ICONS.close, 18) + "</button></div>" +
-    '<p class="side-title">Chapters</p>' +
+    '<div class="side-head"><a class="brand" href="index.html"><img src="../guide/logo.svg" alt="i++"></a>' +
+    '<button class="icon-btn side-close" type="button" aria-label="Close pages">' + icon(ICONS.close, 18) + "</button></div>" +
+    '<p class="side-title">Pages</p>' +
     '<ol class="chapters" id="guide-nav">' + items + "</ol>";
 
   var scrim = document.createElement("div");
@@ -156,7 +162,7 @@
   dialog.id = "guide-search";
   dialog.hidden = true;
   dialog.innerHTML =
-    '<div class="search-box" role="dialog" aria-modal="true" aria-label="Search the guide">' +
+    '<div class="search-box" role="dialog" aria-modal="true" aria-label="Search the wiki">' +
     '<div class="search-field">' + icon(ICONS.search, 20) +
     '<input type="search" id="guide-find" placeholder="Search keywords, types, operators, sections…" autocomplete="off" ' +
     'spellcheck="false" role="combobox" aria-expanded="true" aria-controls="guide-results" aria-autocomplete="list">' +
@@ -181,7 +187,7 @@
 
   var footer = document.createElement("footer");
   footer.className = "foot";
-  footer.innerHTML = "<div>i++ language guide · based on the i++ specification, " + esc(VERSION) + "</div>";
+  footer.innerHTML = "<div>i++ developer wiki · explains the reference compiler; the specification and the design are binding · " + esc(VERSION) + "</div>";
   main.insertAdjacentElement("afterend", footer);
 
   // ---------- Chapter column: folding, drawer on small screens ----------
@@ -324,15 +330,12 @@
   for (var c2 = 0; c2 < CHAPTERS.length; c2++) {
     TITLES[CHAPTERS[c2][0]] = c2 === 0 ? CHAPTERS[c2][1] : c2 + " · " + CHAPTERS[c2][1];
   }
-  var KIND_ORDER = ["Keyword", "Type", "Operator", "Directive", "Built-in", "Term", "Section"];
-  var KIND_GROUP = { Keyword: "Keywords", Type: "Types", Operator: "Operators", Directive: "Preprocessor directives",
-    "Built-in": "Built-in functions", Term: "Words with a fixed meaning", Section: "Sections" };
+  var KIND_ORDER = ["Page", "Section"];
+  var KIND_GROUP = { Page: "Pages", Section: "Sections" };
   var entries = [];
-  (window.IPP_TERMS || []).forEach(function (t) {
-    entries.push({ label: t[0], kind: t[1], text: t[2], href: t[3] });
-  });
-  (window.IPP_HEADINGS || []).forEach(function (hd) {
-    if (hd[1].split("#")[0] !== current) entries.push({ label: hd[0], kind: "Section", text: "", href: hd[1] });
+  CHAPTERS.forEach(function (c) {
+    entries.push({ label: c[1], kind: "Page", text: "", href: c[0] });
+    if (c[0] !== current) c[2].forEach(function (s) { entries.push({ label: s[1], kind: "Section", text: "", href: c[0] + "#" + s[0] }); });
   });
   pageHeads.forEach(function (ph) {
     entries.push({ label: ph[1], kind: "Section", text: "", href: current + "#" + ph[0].id });
@@ -360,7 +363,7 @@
   var hits = [];
   var active = -1;
   var opener = null;
-  var SUGGEST = ["defer", "with", "cast", "@", "<<<", "i64", "str", "#define", "owned array"];
+  var SUGGEST = ["Architecture", "Lexer", "Analyzer", "IR", "Linker", "Status"];
 
   function select(n) {
     var opts = resultList.querySelectorAll(".hit");
@@ -414,7 +417,7 @@
         html += '<li class="group" role="presentation">' + esc(KIND_GROUP[e.kind]) + "</li>";
         lastKind = e.kind;
       }
-      var mono = e.kind !== "Section" && e.kind !== "Term";
+      var mono = false;
       html += '<li class="hit" role="option" id="guide-hit-' + n + '" aria-selected="false">' +
         '<a href="' + esc(e.href) + '" tabindex="-1"><span class="lbl' + (mono ? " mono" : "") + '">' + markIn(e.label, q) + "</span>" +
         '<span class="where">' + esc(TITLES[e.href.split("#")[0]] || "") + "</span>" +
@@ -424,7 +427,7 @@
       var on = theme === "terminal";
       html = '<li class="group" role="presentation">Easter egg</li>' +
         // The result leads to the hidden page with a small Snake game.
-        '<li class="hit" role="option" id="guide-hit-egg" aria-selected="false"><a href="snake.html" data-egg tabindex="-1">' +
+        '<li class="hit" role="option" id="guide-hit-egg" aria-selected="false"><a href="../guide/snake.html" data-egg tabindex="-1">' +
         '<span class="lbl mono">&gt;_ ' + (on ? "Terminal look on" : "Terminal look off") + "</span>" +
         '<span class="where">snake.ipp</span><span class="txt">Open me to play a little game. ' +
         (on ? "Search “pretty” again, or pick a theme, to leave the terminal look." : "The theme you had before is back.") +
@@ -433,7 +436,7 @@
     resultList.innerHTML = html;
     resultList.hidden = hits.length === 0 && !egg;
     if (!q) {
-      emptyNote.innerHTML = "<p>Type a keyword, a type, an operator or a topic.</p><div class=\"chips\">" +
+      emptyNote.innerHTML = "<p>Type the name of a page or a topic.</p><div class=\"chips\">" +
         SUGGEST.map(function (s) { return '<button type="button">' + esc(s) + "</button>"; }).join("") + "</div>";
     } else if (denied) {
       emptyNote.innerHTML = '<p class="denied" role="alert"><b>sudo</b>Access denied. You seem a little sus!</p>';
