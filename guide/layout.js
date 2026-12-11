@@ -366,14 +366,18 @@
   var opener = null;
   var SUGGEST = ["defer", "with", "cast", "@", "<<<", "i64", "str", "#define", "owned array"];
 
-  function select(n) {
+  // keep: false when the mouse selects - then the list must not scroll, or the entry under the pointer changes again
+  function select(n, keep) {
     var opts = resultList.querySelectorAll(".hit");
     if (!opts.length) { active = -1; input.removeAttribute("aria-activedescendant"); return; }
     active = (n + opts.length) % opts.length;
     for (var k = 0; k < opts.length; k++) opts[k].setAttribute("aria-selected", String(k === active));
     input.setAttribute("aria-activedescendant", opts[active].id);
+    if (keep === false) return;
     var o = opts[active];
-    var top = o.offsetTop, bottom = top + o.offsetHeight;
+    // Position inside the scrolled list; offsetTop would count from the fixed search layer and be too large
+    var top = o.getBoundingClientRect().top - resultList.getBoundingClientRect().top + resultList.scrollTop;
+    var bottom = top + o.offsetHeight;
     if (top < resultList.scrollTop + 8) resultList.scrollTop = top - 8;
     else if (bottom > resultList.scrollTop + resultList.clientHeight - 8) resultList.scrollTop = bottom - resultList.clientHeight + 8;
   }
@@ -496,12 +500,16 @@
     if (link) { ev.preventDefault(); go(link); return; }
     if (ev.target === dialog) closeSearch();
   });
+  // Only a real movement of the pointer selects: browsers also send mousemove when the list scrolls under a resting pointer
+  var lastX = -1, lastY = -1;
   resultList.addEventListener("mousemove", function (ev) {
+    if (ev.clientX === lastX && ev.clientY === lastY) return;
+    lastX = ev.clientX; lastY = ev.clientY;
     var opt = ev.target.closest && ev.target.closest(".hit");
     if (!opt) return;
     var opts = Array.prototype.slice.call(resultList.querySelectorAll(".hit"));
     var n = opts.indexOf(opt);
-    if (n !== active) select(n);
+    if (n !== active) select(n, false);
   });
 
   // Keyboard: Ctrl K (Cmd K) or "/" opens the search; Escape closes the search or the chapter drawer.
