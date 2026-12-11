@@ -69,9 +69,10 @@ i64 g = c + cast&lt;i64&gt;(a);   // ok: both operands are i64</code></pre>
   <p>Some values may stand where another type is expected, without a cast:</p>
   <ul>
     <li>literals, as described below;</li>
-    <li><code>null</code>, where a pointer, a function pointer or an object reference is expected;</li>
+    <li><code>null</code>, where a pointer, a function pointer or an object reference is expected, and as one operand of <code>==</code> or <code>!=</code> when the other operand has such a type, as in <code>p != null</code>;</li>
     <li>an object of a class, where one of its superclasses or interfaces is expected (an <em>upcast</em>, <a href="classes.html#using-a-subclass-where-the-superclass-is-expected">chapter 8</a>);</li>
-    <li>an integer of any integer type as the offset in pointer arithmetic (<a href="pointers.html#pointer-arithmetic-and-indexing">chapter 7</a>).</li>
+    <li>an integer of any integer type as the offset in pointer arithmetic (<a href="pointers.html#pointer-arithmetic-and-indexing">chapter 7</a>);</li>
+    <li>inside a generic declaration, a value of a type parameter <code>T</code> with the constraint <code>T extends K</code>, where <code>K</code> is a class: it may be the argument for a parameter of type <code>K</code>, of a superclass of <code>K</code> or of an interface of <code>K</code>. There, <code>null</code> may also stand where a <code>T</code> is expected, and may be one operand of <code>==</code> or <code>!=</code> whose other operand has the type <code>T</code>.</li>
   </ul>
   <p>Whether the two operands of <code>==</code> and <code>!=</code> may have two different class or interface types, for example a class and its superclass, is not fixed yet.</p>
 
@@ -126,7 +127,8 @@ i32 q = 7 / zero;     // undefined behaviour</code></pre>
   <ul>
     <li>Conditions of <code>if</code>, <code>while</code> and <code>for</code> must be <code>bool</code>. <code>if (count)</code> is an error; write <code>if (count != 0)</code>.</li>
     <li><code>&amp;&amp;</code>, <code>||</code> and <code>!</code> take <code>bool</code> values and return a <code>bool</code>.</li>
-    <li>Every comparison returns a <code>bool</code>. <code>chr</code> and <code>bool</code> values can be compared with <code>==</code> and <code>!=</code>; whether <code>&lt;</code>, <code>&lt;=</code>, <code>&gt;</code> and <code>&gt;=</code> work on them is not fixed yet.</li>
+    <li>Every comparison returns a <code>bool</code>. <code>chr</code> and <code>bool</code> values can be compared with <code>==</code> and <code>!=</code>.</li>
+    <li>The operands of <code>&lt;</code>, <code>&lt;=</code>, <code>&gt;</code> and <code>&gt;=</code> must have an integer type, a floating-point type, a pointer type (<a href="pointers.html#pointer-arithmetic-and-indexing">chapter 7</a>), <code>chr</code> or <code>bool</code>; any other type is an error. Two <code>str</code> values, for example, cannot be compared with <code>&lt;</code>. Whether <code>&lt;</code>, <code>&lt;=</code>, <code>&gt;</code> and <code>&gt;=</code> may compare two <code>chr</code> values or two <code>bool</code> values is not fixed yet.</li>
   </ul>
 
   <h2 id="the-conditional-operator">The conditional operator</h2>

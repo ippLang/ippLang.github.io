@@ -27,7 +27,7 @@
   </ul>
 
   <h2 id="whitespace-and-comments">Whitespace and comments</h2>
-  <p>Whitespace means exactly three things: spaces, tabs and line breaks. Outside literals, whitespace separates tokens; in addition, a line break ends a line comment and a preprocessor directive (<a href="preprocessor.html#what-the-preprocessor-does">chapter 11</a>). Apart from that you can format your code however you like. Other space characters, such as the no-break space U+00A0, are not whitespace: outside a comment or a literal they are an error.</p>
+  <p>Whitespace means exactly three things: spaces, tabs and line breaks. Outside literals, whitespace separates tokens; in addition, a line break ends a line comment, and it ends a preprocessor directive unless a <code>\</code> directly before the line break continues the directive (<a href="preprocessor.html#what-the-preprocessor-does">chapter 11</a>). Apart from that you can format your code however you like. Other space characters, such as the no-break space U+00A0, are not whitespace: outside a comment or a literal they are an error.</p>
   <p>Because whitespace separates tokens, <code>+ =</code> is the token <code>+</code> followed by the token <code>=</code>, not the operator <code>+=</code>.</p>
   <p>Without whitespace, the compiler always takes the longest token that fits: <code>a+++b</code> is <code>a</code>, <code>++</code>, <code>+</code>, <code>b</code>, and <code>&amp;&amp;&amp;b</code> is <code>&amp;&amp;</code>, <code>&amp;</code>, <code>b</code>. The same holds for names and numbers: <code>classic</code> is one name, not the keyword <code>class</code> followed by <code>ic</code>.</p>
   <p>There are two kinds of comments. A <em>line comment</em> starts with <code>//</code> and runs to the end of the line. A <em>block comment</em> starts with <code>/*</code> and ends with the first <code>*/</code> after it; it may span several lines. Every character inside a comment is ignored, so <code>//</code> inside a block comment and <code>/*</code> inside a line comment mean nothing; only a line break inside a block comment keeps its meaning (see the second box below). Inside a string or character literal, <code>//</code> and <code>/*</code> are just text.</p>
@@ -95,7 +95,7 @@ i32 x = 1 /* a /* b */ + 2 */;   // error: the comment ends at the first */, so 
         <tr><td>Values</td><td><code>true</code> <code>false</code> <code>null</code></td></tr>
         <tr><td>Classes and objects</td><td><code>class</code> <code>new</code> <code>delete</code> <code>this</code> <code>with</code> <code>as</code> <code>extends</code> <code>implements</code> <code>interface</code> <code>abstract</code> <code>final</code> <code>override</code> <code>super</code> <code>static</code> <code>unsafe_static</code> <code>unsynced</code></td></tr>
         <tr><td>Casts and type tests</td><td><code>cast</code> <code>unsafe_cast</code> <code>instanceof</code></td></tr>
-        <tr><td>Modules</td><td><code>import</code> <code>export</code> <code>protected</code></td></tr>
+        <tr><td>Modules</td><td><code>import</code> <code>export</code> <code>protected</code> <code>from</code></td></tr>
         <tr><td>Functions and threads</td><td><code>ref</code> <code>lambda</code> <code>synchronized</code> <code>volatile</code> <code>threadlocker</code></td></tr>
         <tr><td>Generics</td><td><code>primitive_type</code> <code>primitive_num</code></td></tr>
         <tr><td>Native libraries</td><td><code>DLL_PATH</code> <code>import_from</code></td></tr>
@@ -131,7 +131,7 @@ i32 x = 1 /* a /* b */ + 2 */;   // error: the comment ends at the first */, so 
   <p><code>...</code> (three full stops) is one token. The single character <code>…</code> is not a token.</p>
 
   <h2 id="preprocessor-directives">Preprocessor directives</h2>
-  <p>Lines that start with <code>#</code> are instructions for the preprocessor. The <code>#</code> must be followed directly by one of these names, which are case-sensitive:</p>
+  <p>A directive is an instruction for the preprocessor. It must be the first token on its line; otherwise it is an error. Spaces and comments may stand before it on its line. Whether tabs may stand before it is not fixed yet. The directive begins with <code>#</code>, and the <code>#</code> must be followed directly by one of these names, which are case-sensitive:</p>
   <div class="tbl">
     <table>
       <thead><tr><th>Group</th><th>Directive names</th></tr></thead>
