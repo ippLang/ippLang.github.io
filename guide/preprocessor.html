@@ -22,8 +22,10 @@
   <h2 id="what-the-preprocessor-does">What the preprocessor does</h2>
   <p>The preprocessor runs between reading the tokens and understanding the program. It follows the lines that start with <code>#</code>: it drops code that does not belong to this build and replaces names defined with <code>#define</code>.</p>
   <ul>
-    <li>A directive is the first token on its line: spaces and comments may stand before it on that line (<a href="basics.html#preprocessor-directives">chapter 1</a>), and it ends at the end of the line. A line break inside a block comment also ends it.</li>
+    <li>A directive is the first token on its line: spaces and comments may stand before it on that line (<a href="basics.html#preprocessor-directives">chapter 1</a>), and it ends at the end of its last line (a <code>\</code> at the end of a line continues it, see below). A line break inside a block comment also ends it.</li>
     <li>The <code>#</code> is directly followed by the name: <code>#define</code>, not <code># define</code>.</li>
+    <li>A <code>\</code> as the very last character of a directive line continues the directive on the next line; the line break then counts as a space: <code>#define SUM (1 + \</code> followed by the line <code>2)</code>. Nothing may follow that <code>\</code> on its line, not even a space or a comment; otherwise it is an error. A <code>\</code> inside a comment never continues a directive.</li>
+    <li>Whether tabs may stand before a directive on its line is not fixed yet.</li>
     <li>It works on tokens, not on text: nothing is ever replaced inside a string or inside a longer name.</li>
   </ul>
 
@@ -49,7 +51,7 @@ DLL_PATH system = "libc.so.6";
   <ul>
     <li>The first matching <code>#case</code> wins. <code>#default</code> is used when none matches; it is optional.</li>
     <li>All other branches are dropped. They only have to consist of valid tokens – names and types are not checked there, so Windows-only code does not break a Linux build.</li>
-    <li>An unknown name or value, and the same value twice, are errors.</li>
+    <li>An unknown name or value, the same value twice and a second <code>#default</code> are errors, and so are a <code>#case</code>, <code>#default</code> or <code>#switch-end</code> without an open <code>#switch-start</code> and a <code>#switch-start</code> that is never closed.</li>
     <li><code>#error "message"</code> stops the compilation with that message – but only in a branch that is used.</li>
     <li><code>Target</code> and <code>Arch</code> are the only names the whole project shares. They come from the compiler and cannot be changed in the code.</li>
   </ul>
@@ -60,8 +62,10 @@ DLL_PATH system = "libc.so.6";
 #define MAX_USERS 100              // a name that is replaced by tokens
 #define SQUARE(x) ((x) * (x))      // a macro with parameters
 
-i32 limit = MAX_USERS;             // becomes: i32 limit = 100;
-i32 area = SQUARE(side + 1);       // becomes: i32 area = ((side + 1) * (side + 1));</code></pre>
+fn setup(i32 side) {
+  i32 limit = MAX_USERS;           // becomes: i32 limit = 100;
+  i32 area = SQUARE(side + 1);     // becomes: i32 area = ((side + 1) * (side + 1));
+}</code></pre>
   <ul>
     <li>A definition is valid from its line to the end of the file – and <strong>only in this file</strong>. An <code>import</code> never brings definitions along, so a <code>#define</code> can never change another file behind your back.</li>
     <li>Defining a name twice is an error. Remove it first with <code>#undef NAME</code>.</li>
@@ -90,7 +94,9 @@ const bool QUIET = true;           // only when VERBOSE is not defined
 #endif</code></pre>
   <ul>
     <li><code>#ifdef NAME</code> keeps the code up to <code>#else</code> or <code>#endif</code> if <code>NAME</code> is defined; <code>#ifndef</code> does the opposite.</li>
-    <li>Blocks can be nested, also inside a <code>#case</code>. Each block has at most one <code>#else</code>, and a block that is never closed is an error.</li>
+    <li>Blocks can be nested, also inside a <code>#case</code> or <code>#default</code>. Each block has at most one <code>#else</code>. A block that is never closed is an error, and so is an <code>#else</code> or <code>#endif</code> without an open <code>#ifdef</code> or <code>#ifndef</code>.</li>
+    <li>There is no <code>#if</code>: <code>#if MAX &gt; 10</code> is an error. Conditions use only <code>#ifdef</code>, <code>#ifndef</code>, <code>#else</code>, <code>#endif</code> and <code>#switch-start</code>.</li>
+    <li><code>#ifdef Target</code>, <code>#ifdef Arch</code>, <code>#ifndef Target</code> and <code>#ifndef Arch</code> are errors: the target information is asked only with <code>#switch-start</code>.</li>
   </ul>
   <div class="box">
     <p class="label">Coming from C?</p>
@@ -101,19 +107,29 @@ const bool QUIET = true;           // only when VERBOSE is not defined
   <p>Operating systems offer their functions in libraries: <code>.dll</code> files on Windows, <code>.so</code> on Linux, <code>.dylib</code> on macOS. i++ can call them directly:</p>
   <pre><code class="ipp">DLL_PATH kernel32 = "kernel32.dll";
 
+import_from kernel32.GetCurrentProcessId as export u32 currentPid();   // a function of the module
+
 export class KernelServices {
   import_from kernel32.GetCurrentThreadId as export u32 currentThreadId();
   import_from kernel32.Sleep as protected sleep(u32 milliseconds);
-  import_from kernel32.GetTickCount64 as export u64 GetTickCount64();
+  import_from kernel32.GetTickCount64 as export u64 GetTickCount64();   // keeps the original name
 }
 
-u32 id = KernelServices.currentThreadId();
-u64 ticks = KernelServices.GetTickCount64();</code></pre>
+fn useNative() {
+  u32 pid = currentPid();
+  u32 id = KernelServices.currentThreadId();
+  u64 ticks = KernelServices.GetTickCount64();
+}</code></pre>
   <ul>
-    <li><code>DLL_PATH name = "path";</code> names a library. It stands at the top level of a module, outside every function and class, and each name is declared once per module. The path is relative to the source folder unless it is absolute. The name is only a note for the linker – it is not a value you can use in expressions.</li>
-    <li><code>import_from library.Symbol as …;</code> stands inside a class. Before <code>as</code> comes the library and the exact name of the function in it, after <code>as</code> the full signature: visibility, return type, name and named parameters. To keep the original name, write it again.</li>
+    <li><code>DLL_PATH name = "path";</code> names a library. It stands at the top level of a module, after all <code>import</code> declarations, and each name is declared once per module. No modifier may stand before it, not even <code>export</code>. The name is only a note for <code>import_from</code> and the linker – it is not a value you can use in expressions or types. Both <code>/</code> and <code>\</code> may separate folders in the path.</li>
+    <li>A path without <code>/</code> and <code>\</code>, such as <code>"kernel32.dll"</code>, names a <em>system library</em>. The compiler does not look for the file; the operating system searches for it when the program starts.</li>
+    <li>A path with <code>/</code> or <code>\</code>, such as <code>"native/imaging.dll"</code>, names a <em>folder library</em>. An absolute path is used as written; a relative path is relative to the source folder, not to the folder of the module. The file must exist when you compile, even when no executable file is produced; otherwise it is an error. When the program can use a function of the library (see below), the file is copied next to the executable file. Two folder libraries with the same file name are an error. So is a folder library with the same file name as a system library that the program or the runtime imports, such as <code>kernel32.dll</code>. Upper and lower case do not count.</li>
+    <li><code>import_from library.Symbol as …;</code> stands at the top level of a module or directly in a class. <code>library</code> is a <code>DLL_PATH</code> name of the same module. Before <code>as</code> comes the library and the exact name of the function in it, after <code>as</code> the full signature without a body: an optional visibility (<code>protected</code> or <code>export</code>), an optional return type, the name, and the named parameters in <code>(…)</code>. To keep the original name, write it again. Whether the <code>DLL_PATH</code> may stand below an <code>import_from</code> that names it is not fixed yet.</li>
     <li>The signature is required, because a library only contains names and addresses, no types. There is no body: the code is in the library.</li>
-    <li>An imported function is a static method of its class: <code>KernelServices.sleep(10)</code>, never through an object.</li>
+    <li>For a folder library, the compiler checks that the symbol is in the library's export table; a missing symbol is an error. For a system library it never checks.</li>
+    <li>Only the symbols that the program calls or whose address it takes with <code>&amp;</code> go into the import table of the executable file, together with their libraries. This counts anywhere in the program, also at a place that is never reached at runtime. A library without such a symbol is not imported and not copied, but the checks of its <code>DLL_PATH</code> still apply. If a library or a symbol is missing when the program starts, what happens is unspecified.</li>
+    <li>At the top level, <code>import_from</code> declares a function of the module, like any other function: <code>export</code> or <code>protected</code> after <code>as</code> sets its visibility, and other modules can import it where it is visible (<a href="modules.html#who-can-see-a-declaration">chapter 9</a>). In a class, it declares a static method of the class: <code>KernelServices.sleep(10)</code>; a call through an object is an error.</li>
+    <li>In a function, a constructor, a destructor, a lambda or an interface, <code>import_from</code> is an error, and so is a modifier before <code>import_from</code>, as in <code>export import_from …</code>.</li>
   </ul>
   <div class="box mistake">
     <p class="label">Common mistake</p>

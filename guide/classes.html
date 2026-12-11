@@ -22,7 +22,7 @@
   <h2 id="classes">Classes <span class="badge">Draft</span></h2>
   <p>A class describes a kind of object. Its variables are called fields, its functions are called methods.</p>
   <pre><code class="ipp">class Counter {
-  i32 value;                   // field
+  i32 value = 0;               // field
 
   Counter() {                  // constructor: the class name, no fn, no return type
     value = 0;
@@ -45,7 +45,16 @@
 c.increment();
 c.increment();
 i32 n = c.get();               // 2</code></pre>
+  <ul>
+    <li>A field of an integer type, a floating-point type, <code>chr</code>, <code>bool</code> or a function pointer type must have a starting value: <code>i32 count;</code> as a field is an error. A field of a class, an interface, <code>str</code>, an array type without a length or a pointer type may leave it out; it is then <code>null</code> until a value is assigned to it. A field declared with <code>const</code> always needs a starting value.</li>
+    <li>A parameter with the name of a field hides the field in its method or constructor. The field is then reached as <code>this.value</code>.</li>
+  </ul>
+  <div class="box">
+    <p class="label">Not fixed yet</p>
+    <p>When the starting values of the fields of a new object are computed, in relation to the constructor of the superclass (before or after it runs) and to the body of the constructor; and what may stand in them, for example <code>this</code>, a call of a method or another field.</p>
+  </div>
   <p>A class without a constructor gets an empty one without parameters, as in Java.</p>
+  <p>A class may have one <em>destructor</em>, written <code>~Counter() { … }</code>: no <code>fn</code>, no parameters, no return type and no modifiers. It is never called directly: <code>c.~Counter()</code> is an error. Only <code>delete c;</code> runs it, first the destructor of the actual class of the object, then those of its superclasses (<a href="arrays.html#delete">chapter 6</a>). <code>delete</code> frees only the object itself, not the objects and arrays that its fields point to; a destructor may free them with <code>delete</code>.</p>
 
   <h2 id="who-can-see-a-member">Who can see a member</h2>
   <p>Fields and methods use the same three levels as everything else in a module (<a href="modules.html#who-can-see-a-declaration">chapter 9</a>):</p>
@@ -53,13 +62,18 @@ i32 n = c.get();               // 2</code></pre>
     <table>
       <thead><tr><th>Written as</th><th>Visible in</th><th>Java</th></tr></thead>
       <tbody>
-        <tr><td><code>f64 cache;</code></td><td>only the module the class is written in</td><td>closest to <code>private</code></td></tr>
-        <tr><td><code>protected f64 area;</code></td><td>the same package and every subclass, also in other packages</td><td><code>protected</code></td></tr>
-        <tr><td><code>export f64 x;</code></td><td>everywhere</td><td><code>public</code></td></tr>
+        <tr><td><code>f64 cache = 0.0;</code></td><td>only the module the class is written in</td><td>closest to <code>private</code></td></tr>
+        <tr><td><code>protected f64 area = 0.0;</code></td><td>every module of the same package, and the body of every subclass, also in other packages</td><td><code>protected</code></td></tr>
+        <tr><td><code>export f64 x = 0.0;</code></td><td>everywhere</td><td><code>public</code></td></tr>
       </tbody>
     </table>
   </div>
   <p>There is no "only this class" level: privacy ends at the module. Two classes in the same module may use each other's members that have no visibility keyword.</p>
+  <p>The same three levels hold for constructors: <code>P() { … }</code> is visible only in the module of the class, <code>protected P() { … }</code> in every module of the package and in the body of every subclass, <code>export P() { … }</code> everywhere. No other modifier may stand before a constructor. <code>new P(…)</code> and <code>super(…)</code> with a constructor that is not visible there are errors. The empty constructor of a class that declares none has the visibility of the class: an <code>export class</code> gets an <code>export</code> constructor.</p>
+  <div class="box">
+    <p class="label">Not fixed yet</p>
+    <p>Whether a constructor or a method that is not visible at a call still counts when several constructors or methods have the name of the call (<a href="variables.html#overloading">overloading</a>).</p>
+  </div>
 
   <h2 id="inheritance">Inheritance</h2>
   <p>A class can extend exactly one other class with <code>extends</code>, as in Java. It inherits all fields and methods it is allowed to see.</p>
@@ -78,7 +92,7 @@ i32 n = c.get();               // 2</code></pre>
 }
 
 class Circle extends Shape {
-  f64 radius;
+  f64 radius = 0.0;
 
   Circle(f64 r) {
     super("circle");               // calls the constructor of Shape
@@ -98,15 +112,29 @@ class Circle extends Shape {
   <p>A method that replaces a method of the superclass must be marked with <code>override</code>. Java uses the annotation <code>@Override</code> for this, but in i++ <code>@</code> means pointer, so it is a keyword. Unlike in Java it is not optional:</p>
   <ul>
     <li>A method with the same name and parameters as a superclass method, but without <code>override</code>, is an error.</li>
-    <li><code>override</code> on a method that does not exist in the superclass is an error. A typo in the name is caught immediately.</li>
+    <li><code>override</code> on a method that overrides no inherited method and implements no method of an interface is an error. A typo in the name is caught immediately.</li>
     <li>The overriding method must have the same parameters and the same return type.</li>
   </ul>
+  <div class="box">
+    <p class="label">Not fixed yet</p>
+    <ul>
+      <li>What holds for a method with the name and the parameters of a superclass method that is not visible in the subclass: whether it overrides it, whether it needs <code>override</code>, whether it is an error, and which method a call runs.</li>
+      <li>Whether the overriding method may have another visibility than the method it overrides.</li>
+    </ul>
+  </div>
 
   <h3 id="super">super</h3>
   <ul>
-    <li><code>super(…)</code> calls the constructor of the superclass. It may only appear in a constructor.</li>
-    <li><code>super.method()</code> calls the superclass's version of a method, even when the current class overrides it.</li>
+    <li><code>super(…)</code> calls a constructor of the superclass, chosen by its arguments as for overloading. It may only stand in the body of a constructor of a class that has a superclass, and the called constructor must be visible there.</li>
+    <li><code>super.method()</code> calls the superclass's version of a method, even when the current class overrides it. It may only stand in the body of an instance method, a constructor or the destructor of a class that has a superclass.</li>
   </ul>
+  <div class="box">
+    <p class="label">Not fixed yet</p>
+    <ul>
+      <li>Where in the body of a constructor <code>super(…)</code> may stand and how often, and what happens when a constructor of a class with a superclass contains no <code>super(…)</code>.</li>
+      <li>Whether <code>super.m(…)</code> is allowed when <code>m</code> is abstract, and whether <code>super.f</code> with a field <code>f</code> is allowed.</li>
+    </ul>
+  </div>
 
   <h3 id="using-a-subclass-where-the-superclass-is-expected">Using a subclass where the superclass is expected</h3>
   <pre><code class="ipp">Shape s = new Circle(1.0);       // a Circle is a Shape: no cast needed
@@ -127,7 +155,20 @@ Circle c = s;                    // error: not every Shape is a Circle</code></p
       </tbody>
     </table>
   </div>
-  <p>Modifiers are written in this order: visibility, then <code>abstract</code> or <code>final</code>, then <code>override</code>. For example <code>export final override fn f64 area()</code>.</p>
+  <p>Modifiers are written in this order: the visibility (<code>protected</code> or <code>export</code>), then <code>static</code> or <code>unsafe_static</code>, then <code>synchronized</code>, then <code>volatile</code>, then one of <code>abstract</code>, <code>final</code> and <code>const</code>, then <code>override</code>. For example <code>export final override fn f64 area()</code> and <code>export static const i32 MAX = 100;</code>.</p>
+  <ul>
+    <li>A modifier may only stand where it has a meaning: <code>abstract</code> before a class or a method of a class, <code>final</code> before a class or before a method together with <code>override</code>, <code>override</code> before a method of a class, <code>unsynced</code> before a class or an interface. <code>static class L</code>, <code>final i32 x = 0;</code> and <code>abstract i32 y = 0;</code> are errors.</li>
+    <li>Before a constructor only <code>protected</code> or <code>export</code> may stand. A destructor has no modifiers.</li>
+    <li>Each modifier stands at most once, at most one visibility stands, and at most one of <code>abstract</code>, <code>final</code> and <code>const</code>: <code>export export fn f()</code>, <code>protected export fn g()</code> and <code>abstract final class K</code> are errors. <code>static</code> never stands together with <code>override</code> or with <code>unsafe_static</code>.</li>
+  </ul>
+  <div class="box">
+    <p class="label">Not fixed yet</p>
+    <ul>
+      <li>Whether modifiers in another order, as in <code>static export i32 x = 0;</code>, are an error.</li>
+      <li>Where <code>unsynced</code> stands in this order.</li>
+      <li>Whether <code>final</code> may stand before a method without <code>override</code>, and what it means there.</li>
+    </ul>
+  </div>
 
   <h2 id="interfaces">Interfaces</h2>
   <p>An interface lists methods without bodies; only a default method (<a href="#default-methods">below</a>) has one. A class can implement any number of interfaces with <code>implements</code>, after its <code>extends</code>:</p>
@@ -142,6 +183,7 @@ interface Sized {
 class Circle extends Shape implements Drawable, Sized {
   override fn draw() { … }         // override is also required for interface methods
   override fn f64 size() { … }
+  …                                // the constructor and area() as in the Circle above
 }
 
 Drawable d = new Circle(2.0);      // a Circle is a Drawable</code></pre>
@@ -215,7 +257,7 @@ class WrongSuper implements Crate {
   <p>A <code>static</code> field exists once for the whole class instead of once per object. A <code>static</code> method belongs to the class and is called without an object. Both are reached through the class name, as in Java:</p>
   <pre><code class="ipp">class Counter {
   static i32 created = 0;
-  i32 value;
+  i32 value = 0;
 
   Counter() {
     value = 0;
@@ -231,47 +273,69 @@ i32 n = Counter.howMany();
 Counter.created = 0;</code></pre>
   <ul>
     <li>A static method has no <code>this</code> and cannot use the fields and methods of an object directly.</li>
-    <li>Static members are only reached through the class name. <code>c.created</code> with an object <code>c</code> is an error, and so is <code>Counter.value</code> for a normal field.</li>
-    <li>Static methods cannot be <code>abstract</code> and cannot be overridden.</li>
+    <li>Outside its class, a static member is reached only through the name of the class, as in <code>Counter.created</code>, or through the name of a subclass that inherits it. Inside the class, and inside a subclass that inherits it, the name alone is enough, as <code>created++</code> above; this holds also in a lambda written there. <code>c.created</code> with an object <code>c</code> and <code>this.created</code> are errors, and so is <code>Counter.value</code> for a normal field. The only exception is the operand of <code>&amp;</code> in <code>&amp;(Counter.m)</code> with a normal method <code>m</code>.</li>
+    <li>Static methods cannot be <code>abstract</code> and cannot be overridden: a method of a subclass with the name and the parameter types of an inherited static method is an error, with or without <code>override</code>.</li>
     <li>Modifier order: visibility, then <code>static</code> or <code>unsafe_static</code>, then the rest: <code>export static const i32 MAX = 100;</code></li>
   </ul>
 
   <h3 id="when-static-fields-get-their-values">When static fields get their values</h3>
-  <p>i++ guarantees that a program never reads a static field before it has its value. How that is done depends on the starting value:</p>
+  <p>A class is <em>initialized</em> at its first <em>use</em>: a static field declared with <code>static</code> is read or written by its name (alone, through the class name or through the name of a subclass), a static method of the class is called, <code>&amp;</code> takes such a field or method, or an object of the class or of a subclass is created with <code>new</code>. Uses inside the class itself count too. A read or write through a pointer or a reference parameter and a call through a function pointer are not uses. The initialization computes the starting values of the fields declared with <code>static</code> once, one after the other, from top to bottom:</p>
   <pre><code class="ipp">const i32 KB = 1024;
 
 class Config {
-  static i32 bufferSize = 4 * KB;   // constant: has its value from the start
-  static i32 port = readPort();     // not constant: computed when Config is first used
-  static i32 backlog = port / 100;  // uses port, so not constant either: computed right after port
+  static i32 bufferSize = 4 * KB;   // gets its value when the computation reaches this line
+  static i32 port = readPort();     // computed when Config is initialized
+  static i32 backlog = port / 100;  // port stands above backlog and has its value already
 
   static fn i32 readPort() {
     return 8080;
   }
 }</code></pre>
   <ul>
-    <li><strong>Constant expression</strong> – literals, constants and operators on them: the field has its value from the start.</li>
-    <li><strong>Anything else</strong> – a call, <code>new</code>, or a static field that is computed at runtime itself: all such fields of the class are computed together, from top to bottom, the first time the class is used (a static field or method is reached from outside, or the first object is created).</li>
-    <li>A static field may only read the non-constant static fields of its own class that stand <em>above</em> it. <code>static i32 first = second + 1;</code> above a field <code>second</code> that is computed at runtime is an error.</li>
+    <li><strong>One rule for every starting value.</strong> Whether a starting value is a constant expression or is computed at runtime makes no difference: a field gets its value when the computation of its starting value ends.</li>
+    <li><strong>Reading a field below directly is an error.</strong> A starting value must not read its own field, nor a field that stands below it, by its name (alone, through the class name or through the name of a subclass) outside the body of a lambda: <code>static i32 first = second + 1;</code> above a field <code>second</code> is an error, whatever starting value <code>second</code> has.</li>
+    <li><strong>Zero value before the field has its value.</strong> Any other read of a static field with a starting value in the same thread, while the class is being initialized and before the field has its value, for example in a method of the class that a starting value calls, gives the zero value of its type. This is not a runtime error. When a value was written to the field before that, the read gives the value written last; the field still gets its starting value when the computation of it ends. Only a use of the class from outside it, for example reading the field of a class <code>K</code> as <code>K.f</code> in a function that is not part of <code>K</code>, is different: the program stops with a runtime error, as described for cycles below.</li>
+    <li><strong>Warnings.</strong> The compiler searches each starting value, the lambdas in it and the methods of the class that it calls, at any depth. When it finds a read of a field that stands below, it gives a warning (one case is not fixed yet, see the box below). When the starting value of a field calls a method of the class directly and that method reads the same field outside a lambda, it gives a warning too.</li>
   </ul>
   <p>Two classes whose static fields need each other form a cycle:</p>
   <pre><code class="ipp">class A { static i32 x = B.y + 1; }   // error: A.x needs B.y ...
 class B { static i32 y = A.x + 1; }   // error: ... and B.y needs A.x</code></pre>
   <p>The compiler reports a cycle like this when the fields name each other directly. A cycle hidden inside function calls cannot always be found while compiling; the program then stops with a runtime error (exit code 70) the moment it happens.</p>
+  <ul>
+    <li><strong>Objects during initialization.</strong> The class may create an object of itself while it is being initialized, when the <code>new</code> stands in the class; the initialization does not start again. This makes a simple singleton possible: in <code>class S { static S inst = make(); static fn S make() { return new S(); } }</code>, <code>S.inst</code> points to the new object afterwards.</li>
+    <li><strong>Other threads.</strong> When another thread uses the class while it is being initialized, that thread waits until the initialization has ended (not for an <code>unsynced</code> class, below). When threads wait for each other in a circle this way, for example when a starting value starts a thread that uses the class and then waits for it with <code>join()</code>, none of them goes on and the program does not end by itself. This is not a runtime error.</li>
+  </ul>
+  <div class="box">
+    <p class="label">Not fixed yet</p>
+    <ul>
+      <li>What holds when a <code>new</code> of the class that stands outside the class runs while the class is being initialized.</li>
+      <li>Whether the compiler warns when the read of a field below stands only in a lambda that is the whole starting value, and when a starting value reads its own field through a further method or a lambda.</li>
+      <li>Whether <code>&amp;(K.m)</code> with a normal method <code>m</code> is a use of the class <code>K</code>.</li>
+      <li>Which value another thread reads through a pointer while the class is being initialized.</li>
+    </ul>
+  </div>
 
   <h3 id="unsafe_static">unsafe_static</h3>
-  <p>A field marked <code>unsafe_static</code> is computed before <code>main</code> starts and is never checked on access:</p>
-  <pre><code class="ipp">class Log {
-  unsafe_static Log out = new Log();
+  <p>A field marked <code>unsafe_static</code> is a static field whose starting value is computed before <code>main</code> starts, except in one case that is described below. Reading or assigning it never initializes its class and never checks whether the field is already computed:</p>
+  <pre><code class="ipp">class Entry {
+  i32 lines = 0;
+}
+
+class Log {
+  unsafe_static Entry out = new Entry();         // computed before main
 }
 
 class Registry {
-  unsafe_static(Log) Registry instance = create();   // Log comes first
+  i32 count = 0;
 
   static fn Registry create() {
-    Log.out.write("registry ready");
+    Log.out.lines++;                             // a dependency hidden in a call
     return new Registry();
   }
+}
+
+class Registries {
+  unsafe_static(Log) Registry instance = Registry.create();   // Log comes first
 }</code></pre>
   <p>Now <strong>you</strong> are responsible for the order:</p>
   <ul>
@@ -279,7 +343,8 @@ class Registry {
     <li>When the starting value names another <code>unsafe_static</code> field directly, that field is computed first – the compiler sees the dependency.</li>
     <li>A dependency hidden inside a call (like <code>Log.out</code> inside <code>create()</code>) must be listed: <code>unsafe_static(Log, Config)</code> means "all <code>unsafe_static</code> fields of these classes first". A cycle in these lists is an error.</li>
     <li>Everything else, especially between modules, has no fixed order. Reading a field that is not computed yet is undefined behaviour – this is C++'s <em>static initialization order fiasco</em>, chosen on purpose.</li>
-    <li>Reading a normal <code>static</code> field from the starting value of an <code>unsafe_static</code> field is always safe.</li>
+    <li>When the starting value uses <em>another</em> class, for example reads one of its fields declared with <code>static</code> or calls one of its static methods, that class is initialized directly before that use, if its initialization has not begun yet. The starting value therefore reads the computed value.</li>
+    <li>When the starting value uses the field's <em>own</em> class, also through a method of that class at any depth, the compiler gives a warning and the field becomes a normal <code>static</code> field: it is computed when its class is initialized, not before <code>main</code>. <code>unsafe_static Counter one = new Counter();</code> in the class <code>Counter</code> is such a case. What a list after <code>unsafe_static</code> means for such a field is not fixed yet.</li>
     <li>Only fields can be <code>unsafe_static</code>, not methods or local variables, and not together with <code>static</code>. An <code>unsafe_static</code> field with a constant starting value gives a warning.</li>
   </ul>
 
@@ -309,6 +374,7 @@ unsynced class Audio implements Plugin {  // no static field: unsynced changes n
     <li><code>unsynced</code> before a class that declares no field with <code>static</code> is allowed and changes nothing in its initialization; there is no error and no warning for it. The rules about <code>extends</code> and <code>implements</code> above hold for such a class too.</li>
     <li><code>unsynced</code> changes nothing for <code>unsafe_static</code> fields that are computed before <code>main</code>.</li>
     <li><code>unsynced</code> may stand together with <code>abstract</code> and together with <code>final</code>.</li>
+    <li><code>unsynced</code> before any other declaration, as in <code>unsynced fn f()</code> or <code>unsynced static i32 x = 0;</code>, and <code>unsynced</code> written twice are errors.</li>
   </ul>
   <pre><code class="ipp">unsynced class Quick { }
 class Slow extends Quick { }        // error: Quick is unsynced, so Slow must be declared with unsynced
@@ -326,7 +392,7 @@ class Job implements Task {         // error: Task is unsynced, so Job must be d
   </div>
   <div class="box">
     <p class="label">Not fixed yet</p>
-    <p>Not fixed yet are the place of <code>unsynced</code> among the other modifiers and what holds for <code>unsynced</code> before a declaration that is neither a class nor an interface.</p>
+    <p>Where <code>unsynced</code> stands among the other modifiers, for example whether <code>export unsynced abstract class K</code> or <code>export abstract unsynced class K</code> is the right order.</p>
   </div>
 
   <h2 id="downcasts">Downcasts</h2>
@@ -345,6 +411,16 @@ class Job implements Task {         // error: Task is unsynced, so Job must be d
   </ul>
   <p>This works for local variables and parameters, as long as they are not assigned again in between. A field can be changed from elsewhere at any time, so it is never proven – copy it into a local variable first.</p>
   <p><code>instanceof</code> is also a normal <code>bool</code> expression: <code>bool round = s instanceof Circle;</code>. Testing against a class that can never match, such as a <code>Square</code> against <code>Circle</code>, is an error.</p>
+  <p><code>delete s;</code> between the test and the downcast counts as a change, like an assignment.</p>
+  <div class="box">
+    <p class="label">Not fixed yet</p>
+    <ul>
+      <li>Whether <code>s instanceof Circle</code> is <code>false</code> when <code>s</code> is <code>null</code>.</li>
+      <li>Whether a test that can never be true is an error when one of the two types is an interface.</li>
+      <li>Whether a downcast further right in a chain, as in <code>s instanceof Circle &amp;&amp; k &amp;&amp; cast&lt;Circle&gt;(s).radius &gt; 1.0</code>, with a <code>bool</code> variable <code>k</code>, is allowed.</li>
+      <li>Whether a downcast is allowed when <code>s</code> got <code>new Circle(…)</code> in different places, for example in both blocks of an <code>if</code>; when a condition that may restrict paths, such as <code>true</code>, lies between the test or the assignment and the downcast; and when <code>s</code> is exposed: its address is taken with <code>&amp;</code>, it is a reference parameter, it is the argument for a reference parameter, or it is passed to a <code>with</code> block.</li>
+    </ul>
+  </div>
 
   <h3 id="instanceof-with-a-name">instanceof with a name</h3>
   <p>After the type, a type test may name a new variable: <code>x instanceof T c</code>. <code>c</code> is a <em>pattern variable</em>, a new local variable of type <code>T</code>. The test has the same value as <code>x instanceof T</code>; when it is <code>true</code>, <code>c</code> gets the value of <code>x</code>: the same object, with the type <code>T</code>, without the proof that a downcast needs.</p>
@@ -392,11 +468,11 @@ class Job implements Task {         // error: Task is unsynced, so Job must be d
   <h3 id="unsafe_cast">unsafe_cast</h3>
   <p>When you know better than the compiler, you can force a downcast with <code>unsafe_cast</code>:</p>
   <pre><code class="ipp">Circle c = unsafe_cast&lt;Circle&gt;(s);</code></pre>
-  <p>Nothing is checked. If <code>s</code> is not a <code>Circle</code> after all, the behaviour is undefined, as with <code>static_cast</code> in C++. Use it rarely – the name is meant to stand out in the code. Casting between unrelated classes is an error even with <code>unsafe_cast</code>.</p>
+  <p>Nothing is checked. If <code>s</code> is not a <code>Circle</code> after all, the behaviour is undefined, as with <code>static_cast</code> in C++. Use it rarely – the name is meant to stand out in the code. Casting between unrelated classes is an error even with <code>unsafe_cast</code>. What <code>unsafe_cast</code> gives for <code>null</code>, and which other casts it allows, for example into a superclass or between number types, is not fixed yet.</p>
 
   <h3 id="inheriting-across-modules">Inheriting across modules</h3>
   <p>A class from another module is named with its module, exactly like every other imported name. Which classes you may extend follows the visibility of the class:</p>
-  <pre><code class="ipp">import shapes.shape;
+  <pre><code class="ipp">import "shapes/shape.ipp";
 
 class Square extends shape.Shape { … }     // ok if Shape is exported
 class Frame extends shape.Outline { … }    // only allowed in the package shapes if Outline is protected</code></pre>
@@ -480,8 +556,102 @@ class Frame extends shape.Outline { … }    // only allowed in the package shap
     </ul>
   </div>
 
+  <h2 id="generics">Generics</h2>
+  <p>A class, an interface, a function or a method can have <em>type parameters</em>: names that stand for types, written between <code>&lt;</code> and <code>&gt;</code>. Such a declaration is <em>generic</em>. A class or an interface writes its type parameters after its name, a function or a method directly after <code>fn</code>:</p>
+  <pre><code class="ipp">class Box&lt;T&gt; {
+  static i32 count = 0;
+  Box() { count++; }
+  fn T keep(T x) { return x; }
+  static fn Box&lt;T&gt; make() { return new Box&lt;T&gt;(); }
+}
+
+interface Comparable&lt;T&gt; {
+  fn i32 compareTo(T other);
+}
+
+class Money implements Comparable&lt;Money&gt; {
+  i64 cents = 0;
+  override fn i32 compareTo(Money other) {
+    return cast&lt;i32&gt;(cents - other.cents);
+  }
+}
+
+fn &lt;T&gt; T first(T[] a) { return a[0]; }
+
+fn use(i32[] numbers) {
+  Box&lt;i32&gt; a = new Box&lt;i32&gt;();
+  Box b = new Box&lt;str&gt;();            // b has the type Box&lt;str&gt;
+  i32 n = Box&lt;i32&gt;.count;            // 1: the static field of Box&lt;i32&gt;
+  i32 x = first(numbers);              // T is i32, taken from the argument
+}</code></pre>
+  <ul>
+    <li><strong>Bindings.</strong> <code>Box&lt;i32&gt;</code>, the generic class with a type for each type parameter, is a <em>binding</em>. The program gets its own copy of the class for each binding it uses. Two bindings are two different types: <code>Box&lt;i32&gt;</code> is not <code>Box&lt;str&gt;</code>, and <code>Box&lt;Circle&gt;</code> is neither <code>Box&lt;Shape&gt;</code> nor a subclass of it.</li>
+    <li><strong>Type arguments are needed.</strong> Where a generic class or interface stands as a type, its type arguments must follow: <code>fn put(Box b)</code> is an error. Two exceptions: a local variable or a field with a starting value may leave them out when the starting value has the type of a binding of the class; it then gets the type of that binding (<code>Box b = new Box&lt;str&gt;();</code>; but <code>Box c = 5;</code> is an error, because <code>5</code> does not have the type of a binding). And <code>new Box(5)</code> with a constructor <code>Box(T v)</code> takes them from the arguments.</li>
+    <li><strong>Static members.</strong> Each binding has its own static fields and methods. Outside the class they are reached through a binding: <code>Box&lt;i32&gt;.count</code>. <code>Box.count</code> is an error, also inside <code>Box</code>; there the name alone, <code>count</code>, means the member of the binding the copy belongs to.</li>
+    <li><strong>Calls.</strong> A call of a generic function or method has no type arguments: <code>first&lt;i32&gt;(numbers)</code> is an error. The types come from the arguments. An integer literal counts as <code>i32</code> here: with <code>fn &lt;T&gt; T id(T x)</code>, <code>i64 y = id(5);</code> is an error. When two arguments give a type parameter two different types, the call is an error, also when one is a subclass of the other.</li>
+    <li>Each type parameter of a generic function or method must appear in the type of a parameter: <code>fn &lt;T&gt; T make()</code> is an error.</li>
+    <li>A generic method must not be <code>abstract</code>, must not be marked <code>override</code> and must not stand in an interface. It never overrides a method and is never overridden. A constructor, a destructor and a lambda cannot have type parameters.</li>
+  </ul>
+
+  <h3 id="constraints">Constraints</h3>
+  <p>A type parameter can say which types it takes:</p>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Written as</th><th>Takes</th></tr></thead>
+      <tbody>
+        <tr><td><code>T</code></td><td>every type, except the type of a reference parameter (<code>&amp;i32</code>) and an owned array type such as <code>i32[4]</code></td></tr>
+        <tr><td><code>T extends K</code></td><td>every subclass of the class <code>K</code></td></tr>
+        <tr><td><code>T implements I</code>, <code>T implements (I, J)</code></td><td>every class that has all these interfaces</td></tr>
+        <tr><td><code>T extends K implements (I, J)</code></td><td>every subclass of <code>K</code> that has all these interfaces</td></tr>
+        <tr><td><code>primitive_type T</code></td><td>the integer types, the floating-point types, <code>chr</code> and <code>bool</code></td></tr>
+        <tr><td><code>primitive_num T</code></td><td>the integer types and the floating-point types</td></tr>
+        <tr><td><code>A...</code></td><td>a list of types (a <em>variable type list</em>)</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>With more than one interface the parentheses are needed: in <code>&lt;T implements I, J&gt;</code> the comma starts a second type parameter <code>J</code>. A type argument that its type parameter does not take is an error, as <code>Box&lt;&amp;i32&gt;</code>.</p>
+
+  <h3 id="what-a-generic-body-may-do">What a generic body may do</h3>
+  <p>The compiler checks the body of a generic declaration once, against the constraints, not once for each binding. A value whose type is a type parameter <code>T</code> may always be stored, assigned, passed on and returned as a <code>T</code>. What else is allowed depends on the constraint:</p>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Constraint</th><th>Also allowed</th></tr></thead>
+      <tbody>
+        <tr><td>none</td><td>nothing: <code>a == b</code>, <code>a + b</code>, <code>null</code>, members, casts and <code>instanceof</code> are errors</td></tr>
+        <tr><td><code>extends K</code></td><td>the members of <code>K</code>, <code>==</code> and <code>!=</code> between two values of type <code>T</code> and between a value of type <code>T</code> and <code>null</code>, <code>null</code> as a value, and <code>delete</code></td></tr>
+        <tr><td><code>implements …</code></td><td>the methods of these interfaces</td></tr>
+        <tr><td><code>primitive_type</code></td><td><code>==</code> and <code>!=</code> between two values of type <code>T</code>, and the casts that work for every type it takes</td></tr>
+        <tr><td><code>primitive_num</code></td><td><code>+</code> <code>-</code> <code>*</code> <code>/</code>, <code>+=</code> <code>-=</code> <code>*=</code> <code>/=</code> and the comparisons between two values of type <code>T</code>, and casts from and into number types; not <code>%</code>, unary <code>-</code> and the bit operators</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <pre><code class="ipp">fn &lt;primitive_num D&gt; D sum(D[] values) {
+  D total = cast&lt;D&gt;(0);              // D total = 0; is an error: 0 has the type i32
+  for (i64 i = 0; i &lt; values.length; i++) {
+    total += values[i];
+  }
+  return total;
+}
+
+fn &lt;T&gt; bool same(T a, T b) {
+  return a == b;                       // error: == with T without a constraint
+}</code></pre>
+  <p>A function with a variable type list, as <code>fn &lt;A...&gt; work(A... values)</code>, takes the arguments at the place of <code>values</code> and after it, each with its own type. In a body, such a parameter <code>args</code> is passed on only as a whole and only as the last argument: <code>work(args...)</code>.</p>
+  <div class="box">
+    <p class="label">Not fixed yet</p>
+    <ul>
+      <li>Whether <code>T extends K</code> also takes <code>K</code> itself, and whether <code>T implements I</code> takes <code>I</code> itself.</li>
+      <li>Whether a class may extend a binding, as <code>class IntBox extends Box&lt;i32&gt;</code>.</li>
+      <li>Which value a variable or a field of type <code>T</code> without a starting value has, and whether it is an error.</li>
+      <li>What holds for <code>null</code> as the argument for a parameter whose type contains a type parameter of the called function or method, and for <code>new Box()</code> when the arguments give no type.</li>
+      <li>Whether a constant may leave out the type arguments in the same way, what holds when the starting value is <code>null</code>, and what holds when it has the type of a subclass of a binding or of a class that has a binding of the interface.</li>
+      <li>Whether a variable type list may be empty.</li>
+      <li>Whether a lambda in a generic declaration may name its type parameters.</li>
+    </ul>
+  </div>
+
   <h2 id="the-with-block">The with block</h2>
-  <p>A <code>with</code> block runs its statements as if they were written in a method of another object, the context object. Inside the block, the fields and methods of that object can be used directly, without writing <code>object.</code> in front.</p>
+  <p>A <code>with</code> block runs its statements once, at the place where it stands. Inside the block, the fields and methods of another object, the context object, can be used by their names alone, without writing <code>object.</code> in front.</p>
   <pre><code class="ipp">with contextObject(argument1, argument2 as newName) {
   …
 }
@@ -492,14 +662,18 @@ with contextObject {           // no arguments: leave out the parentheses
   <p>Think of it as a method you write right where you need it, which runs once, immediately. It is not a real method: it has no name and cannot be called, stored or passed on later. It is purely a shorter way of writing.</p>
 
   <h3 id="what-is-visible-inside-the-block">What is visible inside the block</h3>
-  <p>The block is shielded from its surroundings. The fields, methods and local variables of the place where you write it are <em>not</em> visible, unless you pass them in the parentheses. A name is looked up in this order:</p>
+  <p>The block is shielded from its surroundings. The local variables, local constants and parameters of the place where you write it, and the fields and methods of the surrounding class, are <em>not</em> visible, unless you pass them in the parentheses; naming them is an error. A name is looked up in this order:</p>
   <ol>
-    <li>local variables declared inside the block</li>
+    <li>local variables and local constants declared inside the block</li>
     <li>names passed in the parentheses (under their <code>as</code> name, if given)</li>
-    <li>fields and methods of the context object</li>
-    <li>global constants and functions</li>
+    <li>fields and methods of the context object, also inherited ones</li>
+    <li>global constants and functions of the module</li>
   </ol>
   <p>Inside the block, <code>this</code> is the context object.</p>
+  <ul>
+    <li>The context object must have the type of a class or an interface: <code>with v { }</code> with <code>i32 v</code> is an error. It may be the name of a local variable, a parameter or a field.</li>
+    <li>When the context object is <code>null</code>, reaching one of its members in the block is undefined behaviour.</li>
+  </ul>
 
   <h3 id="what-you-can-pass-in">What you can pass in</h3>
   <div class="tbl">
@@ -535,9 +709,20 @@ with n(x) {
   <h3 id="return-break-and-continue">return, break and continue</h3>
   <p>Since the block is not a real method, these keep their usual meaning:</p>
   <ul>
-    <li><code>return</code> ends the method the <code>with</code> block is written in.</li>
-    <li><code>break</code> and <code>continue</code> act on a loop around the <code>with</code> block.</li>
+    <li><code>return</code> leaves the function or method that contains the <code>with</code> block, just as outside the block.</li>
+    <li><code>break</code> and <code>continue</code> act on a loop around the <code>with</code> block, or on a loop inside it.</li>
+    <li>A <code>goto</code> may jump out of the block, but not into it.</li>
+    <li>A <code>defer</code> directly in the block runs when the block is left.</li>
   </ul>
+  <div class="box">
+    <p class="label">Not fixed yet</p>
+    <ul>
+      <li>Whether <code>return;</code> may stand in the body of a constructor or of the destructor, also inside a <code>with</code> block.</li>
+      <li>Which other expressions may be the context object, for example <code>this.n</code>, <code>a[i]</code> or a call; whether <code>with n() { … }</code> with empty parentheses is allowed; and whether the context object is evaluated once or at every use of a member.</li>
+      <li>Whether members of the context object that are not visible at the place of the block, and its static members, can be named in the block; whether the names of classes, interfaces and imported modules are visible in the block; what holds for a local variable in the block with the name of a passed name or of a member; and what holds in a <code>with</code> block inside another one.</li>
+      <li>Which calls count as a method call in the parentheses (for example a function of the module, a static method or <code>o.m(…)</code>); whether <code>this.x</code>, <code>o.f</code>, a static field or a global constant may be passed; whether a name may be passed twice; and which method a passed name means when several methods have that name.</li>
+    </ul>
+  </div>
 
   <h3 id="full-example">Full example</h3>
   <pre><code class="ipp">class N {

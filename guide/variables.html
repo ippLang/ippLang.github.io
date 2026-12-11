@@ -51,8 +51,8 @@ const i32 MISSING;                  // error: needs a value</code></pre>
   <p>Changing a constant afterwards is an error, whether with <code>=</code>, with a compound assignment such as <code>+=</code>, or with <code>++</code> or <code>--</code>.</p>
 
   <h3 id="global-constants">Global constants</h3>
-  <p>A constant written at the <em>top level</em> of a module – outside every function, class and interface – is a global constant. It is valid in the whole module, also in functions written above it. At the top level only imports, functions, classes, interfaces, global constants and <code>DLL_PATH</code> declarations (<a href="preprocessor.html#native">chapter 11</a>) may stand.</p>
-  <p>Its value must already be known when the program is compiled. Allowed are literals, other global constants, casts, parentheses and operators applied to these. Function calls, <code>new</code> and lambdas are not allowed, because they only run when the program runs. A global constant may also be an owned array (<a href="arrays.html#owned-arrays">chapter 6</a>); its starting value is then an array literal whose elements each consist only of literals, global constants, casts, parentheses and operators, or a <code>u8"…"</code> literal. Not fixed yet: whether global constants that use each other in a cycle, such as <code>const i32 A = B + 1;</code> and <code>const i32 B = A;</code>, are an error, and on which line that error is reported; and whether a global constant may be a pattern (<a href="arrays.html#patterns">chapter 6</a>).</p>
+  <p>A constant written at the <em>top level</em> of a module – outside every function, class and interface – is a global constant. It is valid in the whole module, also in functions written above it. At the top level only imports, functions, classes, interfaces, global constants, <code>DLL_PATH</code> declarations and <code>import_from</code> declarations (<a href="preprocessor.html#native">chapter 11</a>) may stand.</p>
+  <p>Its value must already be known when the program is compiled. Allowed are literals, the keywords <code>true</code>, <code>false</code> and <code>null</code>, other global constants, casts, parentheses and operators applied to these. Function calls, <code>new</code> and lambdas are not allowed, because they only run when the program runs. A global constant may also be an owned array (<a href="arrays.html#owned-arrays">chapter 6</a>); its starting value is then an array literal whose elements each consist only of literals, <code>true</code>, <code>false</code>, <code>null</code>, global constants, casts, parentheses and operators, or a <code>u8"…"</code> literal. Not fixed yet: whether global constants that use each other in a cycle, such as <code>const i32 A = B + 1;</code> and <code>const i32 B = A;</code>, are an error, and on which line that error is reported; and whether a global constant may be a pattern (<a href="arrays.html#patterns">chapter 6</a>).</p>
   <pre><code class="ipp">const f64 PI = 3.14159;
 const f64 TAU = PI * 2.0;          // ok
 const i32 START = compute();       // error: function call in a global constant</code></pre>
@@ -99,7 +99,7 @@ fn i32 twice(i32 x) { … }
 fn i64 twice(i32 x) { … }          // error: same parameter types as the twice above</code></pre>
   <p>A call picks the function like this:</p>
   <ol>
-    <li>The <em>candidates</em> are the functions with as many parameters as the call has arguments, to which every argument fits: same type, an upcast (a <code>Circle</code> where a <code>Shape</code> is expected), or an integer or character literal whose value fits the parameter's integer type. No candidate is an error; exactly one is the one called.</li>
+    <li>The <em>candidates</em> are the functions with as many parameters as the call has arguments, to which every argument fits: same type, an upcast (a <code>Circle</code> where a <code>Shape</code> is expected), or an integer or character literal whose value fits the parameter's integer type. For a reference parameter, only an argument with <code>ref</code> of exactly the parameter's type fits (<a href="#reference-parameters">below</a>). No candidate is an error; exactly one is the one called.</li>
     <li>If several fit, the one that fits without any upcast wins, counting integer literals as <code>i32</code> and character literals as <code>chr</code>.</li>
     <li>Otherwise the one whose parameter types are the same as, or subclasses of, those of every other candidate wins.</li>
     <li>If none wins, the call is an error.</li>
@@ -114,7 +114,7 @@ pick(5);              // error: 5 fits i8 and i16, and neither wins</code></pre>
   <p>Not fixed yet: whether <code>null</code> fits as an argument when several functions share the name, and whether a class counts like a subclass of an interface it implements when the subclass rule (the third point above) is applied.</p>
 
   <h3 id="reference-parameters">Reference parameters</h3>
-  <p>A parameter without <code>&amp;</code> receives a copy: changing it inside the function changes nothing outside. A parameter written <code>&amp;T</code> is a <em>reference parameter</em> instead – another name for the caller's variable, like <code>T&amp;</code> in C++:</p>
+  <p>A parameter without <code>&amp;</code> receives a copy: changing it inside the function changes nothing outside. A parameter written <code>&amp;T</code> is a <em>reference parameter</em> instead – it stands for the caller's variable, like <code>T&amp;</code> in C++. At the call, its argument is written with the keyword <code>ref</code>:</p>
   <pre><code class="ipp">fn swap(&amp;i32 a, &amp;i32 b) {
   i32 tmp = a;
   a = b;               // changes the caller's variable
@@ -123,18 +123,25 @@ pick(5);              // error: 5 fits i8 and i16, and neither wins</code></pre>
 
 i32 x = 1;
 i32 y = 2;
-swap(x, y);            // now x is 2 and y is 1 – no &amp; at the call</code></pre>
+swap(ref x, ref y);    // now x is 2 and y is 1
+swap(x, y);            // error: an argument for a reference parameter needs ref</code></pre>
   <ul>
     <li>Inside the function a reference parameter is used like a normal variable, without <code>@</code>.</li>
-    <li>The argument must be something with an address – a variable, a parameter, a field or an array element – of exactly the parameter's type. <code>swap(1, 2)</code> and <code>swap(x + 1, y)</code> are errors.</li>
-    <li>Pointers (<a href="pointers.html#why-pointers-are-useful">chapter 7</a>) can do the same, but you have to write <code>&amp;x</code> at the call and <code>@a</code> inside.</li>
+    <li>Every argument for a reference parameter needs <code>ref</code>: in a call of a function, of a method, of a constructor (with <code>new</code> or <code>super(…)</code>) and in a call through a function pointer. <code>ref</code> before an argument whose parameter is not a reference parameter is an error, except when the parameter has the type of a variable type list (<a href="index.html#terms">terms</a>).</li>
+    <li>After <code>ref</code> stands, without parentheses, a local variable or a parameter (<code>ref x</code>), a field (<code>ref o.f</code>, <code>ref p-&gt;f</code>, <code>ref K.s</code>) or an array element (<code>ref a[i]</code>). Any other expression is an error, for example <code>ref 5</code>, <code>ref f()</code> and <code>ref -x</code>; so is <code>ref s[i]</code> for a <code>str</code> <code>s</code>. A few further forms are not fixed yet (below).</li>
+    <li>The argument must have exactly the parameter's type. There is no implicit conversion and no upcast: an <code>i64</code> variable for <code>&amp;i32</code> is an error.</li>
+    <li>For overloading, <code>&amp;i32</code> and <code>i32</code> are different parameter types.</li>
+    <li>A reference parameter may be <code>&amp;synchronized i32</code>, <code>&amp;volatile i32</code> or <code>&amp;synchronized volatile i32</code>. Its argument must then be declared with exactly the same of these modifiers (<a href="threads.html#synchronized-variables">chapter 10</a>). A parameter without <code>&amp;</code> must not be <code>synchronized</code> or <code>volatile</code>.</li>
+    <li>Pointers (<a href="pointers.html#why-pointers-are-useful">chapter 7</a>) can do the same, but you write <code>&amp;x</code> instead of <code>ref x</code> at the call and <code>@a</code> inside.</li>
   </ul>
+  <p>Not fixed yet: whether a constant, a dereference such as <code>@p</code> or <code>p[i]</code>, or an allowed form in parentheses such as <code>ref (x)</code> may stand after <code>ref</code>; and whether <code>ref s</code> is allowed for an owned array <code>s</code>, and what it then stands for.</p>
 
   <h2 id="lambdas">Lambdas</h2>
   <p>A lambda is a function without a name. You write it where a value is expected, with <code>lambda</code> instead of <code>fn</code>. The return type stands between <code>lambda</code> and the parentheses:</p>
   <pre><code class="ipp">lambda i32 (i32 x) { return x * x; }            // takes an i32, returns an i32
 lambda (&amp;i8 total, i8 step) { total += step; }  // returns nothing</code></pre>
-  <p>A lambda follows the same rules as any function: every parameter has a name, and with a return type it needs a <code>return</code> on every path. It only gets values through its parameters – the local variables of the code around it are not visible inside:</p>
+  <p>Every parameter of a lambda has a name, and a lambda with a return type needs a <code>return</code> with a value on every path. Whether other rules that are given for the body of a function (and not for a lambda) also hold for the body of a lambda – for example the known length of an array, the warning after <code>delete</code>, the error for an access through <code>null</code> (<a href="arrays.html#paths">chapter 6</a>) and the pointer warnings (<a href="pointers.html#warnings">chapter 7</a>) – is not fixed yet.</p>
+  <p>A lambda only gets values through its parameters. The local variables, local constants, parameters and <code>this</code> of the code around it are not visible inside. It sees only global declarations and, when it stands in the body of a class <code>K</code>, or of a subclass of <code>K</code> that inherits a <code>static</code> member of <code>K</code>, that <code>static</code> member of <code>K</code> by its name alone:</p>
   <pre><code class="ipp">fn demo() {
   i32 offset = 5;
   @fn i32 (i32) f = lambda i32 (i32 v) { return v + offset; };   // error: offset is not visible
@@ -163,7 +170,19 @@ i32 d = applyTwice(lambda i32 (i32 v) { return v * 10; }, 2); // 200</code></pre
     <li>A function name without <code>&amp;</code> is not a value: <code>@fn i32 (i32) f = square;</code> is an error.</li>
     <li>A function pointer can be <code>null</code>; the null warnings of <a href="pointers.html#warnings">chapter 7</a> apply. There is no arithmetic on function pointers.</li>
     <li>The type is never written <code>lambda …</code>: a function pointer may just as well hold a named function.</li>
+    <li>Every expression of a function pointer type can be called: <code>f(3)</code>, <code>handlers[i](3)</code>, <code>make()(3)</code>, <code>o.cb(3)</code>. An argument for a reference parameter needs <code>ref</code> here too. <code>(@f)(3)</code> is an error: a function pointer is not a pointer, so <code>@</code> does not apply to it.</li>
+    <li>What a call through a function pointer that is <code>null</code> does is not fixed yet.</li>
   </ul>
+  <p>A method gives a function pointer with <code>&amp;(K.m)</code>, where <code>K</code> is a class or an interface. For an instance method, the object is the first parameter of the pointer; for a <code>static</code> method there is no such parameter. <code>&amp;(o.m)</code> with an object <code>o</code> is an error: there is no function pointer bound to an object. The parentheses are required: <code>&amp;K.m</code> is an error.</p>
+  <pre><code class="ipp">class Shape {
+  fn f64 area() { return 0.0; }
+  static fn Shape unit() { return new Shape(); }
+}
+
+@fn f64 (Shape) a = &amp;(Shape.area);   // the object is the first parameter
+@fn Shape () u = &amp;(Shape.unit);      // static: no parameter for an object
+f64 x = a(new Shape());               // calls area on the new object</code></pre>
+  <p>Not fixed yet: what <code>&amp;(K.m)</code> gives when <code>K</code> has several methods named <code>m</code>, and what a call through a pointer to an instance method does when its first argument is <code>null</code>.</p>
   <p>If several functions share the name, <code>&amp;twice</code> needs a <em>target type</em> that tells which one is meant. There is one in a declaration with a starting value, on the right side of <code>=</code>, after <code>return</code>, as the argument of a function that is not overloaded (and whose parameter type contains no type parameter), inside <code>cast&lt;@fn …&gt;(…)</code>, and next to <code>==</code> or <code>!=</code> when the other side has a type of its own:</p>
   <pre><code class="ipp">fn i32 twice(i32 x) { return x * 2; }
 fn i64 twice(i64 x) { return x * 2; }

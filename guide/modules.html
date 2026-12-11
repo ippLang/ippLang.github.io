@@ -20,7 +20,7 @@
   <p class="lede">Larger programs are split into modules. Each module decides what other modules may use, and the compiler reads that directly from the module – there are no header files.</p>
 
   <h2 id="one-file-is-one-module">One file is one module</h2>
-  <p>Every <code>.ipp</code> file is a module. Its name comes from its path below the source folder, with <code>/</code> replaced by <code>.</code>:</p>
+  <p>Every <code>.ipp</code> file is a module. Its name is its path below its root folder, without <code>.ipp</code> and with <code>/</code> replaced by <code>.</code>. The root folder is the source folder for your own files, the standard library folder for the standard library (<code>std/m.ipp</code> there is the module <code>std.m</code>), or a search folder given to the compiler with <code>--path</code>:</p>
   <pre><code>project/
 ├── main.ipp              module main
 └── geometry/
@@ -28,6 +28,11 @@
     └── line.ipp          module geometry.line</code></pre>
   <p>The file itself does not repeat its name. Moving or renaming the file renames the module.</p>
   <p>A folder is a <em>package</em>. <code>geometry.point</code> and <code>geometry.line</code> belong to the package <code>geometry</code>.</p>
+  <ul>
+    <li>A program consists of every <code>.ipp</code> file in the source folder and its subfolders, also of files that no other module imports, and of the modules of the standard library and of <code>--path</code> folders that it imports, directly or through other modules. Every one of them is checked and compiled in full.</li>
+    <li>A module and a package may have the same name: <code>util.ipp</code> and the folder <code>util/</code> may stand next to each other.</li>
+    <li>A folder <code>std</code> or a file <code>std.ipp</code> directly in the source folder or directly in a <code>--path</code> folder is an error. <code>std</code> is not a keyword: as the name of a variable, a function or a class it is allowed.</li>
+  </ul>
 
   <h2 id="who-can-see-a-declaration">Who can see a declaration</h2>
   <p>Functions, classes, interfaces and global constants are visible only in their own module unless they are marked otherwise:</p>
@@ -36,15 +41,20 @@
       <thead><tr><th>Written as</th><th>Visible in</th></tr></thead>
       <tbody>
         <tr><td><code>fn i32 helper()</code></td><td>only this module</td></tr>
-        <tr><td><code>protected fn i32 helper()</code></td><td>all modules of the same package (folder); for fields and methods also every subclass</td></tr>
+        <tr><td><code>protected fn i32 helper()</code></td><td>all modules of the same package (folder); for fields, methods and constructors also the body of every subclass</td></tr>
         <tr><td><code>export fn i32 helper()</code></td><td>every module</td></tr>
       </tbody>
     </table>
   </div>
   <pre><code class="ipp">// geometry/point.ipp
 export class Point {                    // usable everywhere
-  f64 x;
-  f64 y;
+  export f64 x = 0.0;
+  export f64 y = 0.0;
+
+  export Point(f64 px, f64 py) {
+    x = px;
+    y = py;
+  }
 }
 
 protected fn f64 square(f64 v) {        // usable in geometry.line, but not in main
@@ -55,9 +65,9 @@ fn f64 root(f64 v) { … }                // usable only inside geometry/point.i
   <p>A package only contains the modules directly in its folder. A module in <code>geometry/shapes/</code> belongs to the package <code>geometry.shapes</code> and does not see the <code>protected</code> declarations of <code>geometry</code>.</p>
 
   <h2 id="importing-a-module">Importing a module</h2>
-  <p><code>import</code> makes another module available. Its exported declarations are then reached through the last part of the module name:</p>
-  <pre><code class="ipp">import geometry.point;
-import geometry.line as ln;             // a shorter or different name
+  <p><code>import</code> makes another module available. The path of its file stands in quotes, with <code>/</code> between the folders and with the ending <code>.ipp</code>. The declarations of the module are then reached through its <em>short name</em>: the file name without <code>.ipp</code>, or the name after <code>as</code>. In this example, <code>Line</code> is an exported class of <code>geometry/line.ipp</code>, and <code>lineTo</code> an exported method of <code>Point</code> that returns a <code>Line</code>:</p>
+  <pre><code class="ipp">import "geometry/point.ipp";
+import "geometry/line.ipp" as ln;       // a shorter or different name
 
 fn i64 main() {
   point.Point a = new point.Point(0.0, 0.0);
@@ -65,14 +75,56 @@ fn i64 main() {
   return 0;
 }</code></pre>
   <ul>
-    <li>Imports stand at the top of the file, before any other declaration.</li>
-    <li>The prefix (<code>point.</code>, <code>ln.</code>) is always required, so you always see where a name comes from.</li>
-    <li>Two imports must not end with the same name. <code>import first.text;</code> and <code>import second.text;</code> together are an error; rename one of them with <code>as</code>.</li>
+    <li>Imports stand at the top of the file, before everything else, also before <code>DLL_PATH</code>. An <code>import</code> inside a function, a class or an interface is an error.</li>
+    <li>In your own modules, a path in <code>"…"</code> is always read from the source folder, not from the folder of the importing file. <code>..</code> as a folder, absolute paths such as <code>"C:/libs/x.ipp"</code> or <code>"/libs/x.ipp"</code>, <code>\</code> between folders and a path without <code>.ipp</code> are errors.</li>
+    <li>The declarations of a module imported as a whole are named with the short name in front, in expressions and in types (<code>point.Point</code>, <code>ln.Line</code>), so you see where a name comes from. A top-level declaration <code>helper</code> of your own module therefore does not clash with <code>util.helper</code>.</li>
+    <li>When the file name is not a valid identifier, as in <code>"geometry/3D.ipp"</code>, the import needs <code>as</code>: <code>import "geometry/3D.ipp" as geo3d;</code>.</li>
+    <li>Two imports must not have the same short name. <code>import "first/text.ipp";</code> and <code>import "second/text.ipp";</code> together are an error; rename one of them with <code>as</code>.</li>
     <li>Importing a module that does not exist is an error.</li>
   </ul>
 
   <h2 id="modules-may-import-each-other">Modules may import each other</h2>
   <p><code>geometry.point</code> may import <code>geometry.line</code> while <code>geometry.line</code> imports <code>geometry.point</code>.</p>
+
+  <h2 id="importing-a-single-declaration">Importing a single declaration</h2>
+  <p><code>import X from "path";</code> imports only the declaration <code>X</code>. It is then named directly, without a short name in front:</p>
+  <pre><code class="ipp">import helper from "util.ipp";
+
+fn i32 twice() {
+  return helper() * 2;                  // no prefix
+}</code></pre>
+  <ul>
+    <li><code>X</code> must exist in that module and be visible here: <code>export</code>, or <code>protected</code> in the same package. Otherwise the <code>import</code> is an error.</li>
+    <li>A top-level declaration of your own module with the name <code>X</code> is an error, also a function with other parameters. A method, a field, a parameter or a local variable with that name is allowed and hides the imported name.</li>
+    <li>A whole-module import and a single import with the same name, as <code>import "geometry/point.ipp";</code> and <code>import point from "util.ipp";</code>, are an error.</li>
+    <li><code>from</code> is a keyword.</li>
+  </ul>
+
+  <h2 id="passing-modules-on">Passing modules on: export import</h2>
+  <p><code>export</code> may stand before every form of <code>import</code>. The module then uses the import itself as usual and also passes it on:</p>
+  <pre><code class="ipp">// file facade.ipp
+export import "geometry/point.ipp";
+export import helper from "util.ipp";
+
+// file main.ipp
+import "facade.ipp";
+
+fn use() {
+  facade.point.Point b = new facade.point.Point(1.0, 2.0);
+  i32 v = facade.helper();
+}</code></pre>
+  <ul>
+    <li>A module passed on as a whole is reached through the passing module: <code>facade.point.Point</code>.</li>
+    <li>A single declaration may be passed on only when it is <code>export</code> in its own module; passing on a <code>protected</code> declaration is an error. It then counts like an exported declaration of <code>facade.ipp</code>: <code>facade.helper()</code>, or <code>import helper from "facade.ipp";</code>.</li>
+  </ul>
+
+  <h2 id="the-standard-library">The standard library</h2>
+  <p>A path in angle brackets is searched in search folders, not in the source folder: <code>&lt;std.ipp&gt;</code> and every path beginning with <code>std/</code> in the standard library folder, every other path in the folders given to the compiler with <code>--path</code>, in their order. <code>import &lt;std.ipp&gt;;</code> makes every module of the standard library available with the prefix <code>std.</code>, as in <code>std.m.f()</code>, where <code>m</code> and <code>f</code> stand for a module and a function of the standard library.</p>
+  <ul>
+    <li><code>std</code> cannot be a short name that you choose or that comes from a file name: <code>import "util.ipp" as std;</code>, <code>import &lt;std.ipp&gt; as std;</code> and <code>import "lib/std.ipp";</code> are errors. Only <code>import &lt;std.ipp&gt;;</code> gives the prefix <code>std.</code>.</li>
+    <li>In your own modules, <code>import "std/m.ipp";</code> searches the source folder, where a <code>std</code> folder is not allowed, so it is an error.</li>
+    <li>Inside a module of the standard library or of a <code>--path</code> folder, a path in <code>"…"</code> is read from that folder.</li>
+  </ul>
 
   <h2 id="why-there-are-no-header-files">Why there are no header files</h2>
   <p>In C and C++ a library is described twice: the code in a <code>.c</code> file and its declarations in a <code>.h</code> file that other files paste in with <code>#include</code>. Both have to be kept in sync, the same header is compiled again for every file that includes it, and include guards protect against including it twice.</p>
@@ -80,7 +132,14 @@ fn i64 main() {
 
   <div class="box">
     <p class="label">Not fixed yet</p>
-    <p>Whether a module can pass on another module's declarations (re-export), and how the standard library is found, are still <a href="reference.html#open-questions">open questions</a>.</p>
+    <ul>
+      <li>Whether a path may also be a <code>u8</code> string or a text block; how <code>&lt;…&gt;</code> is read, for example whether spaces or comments may stand inside it and how <code>3D</code> in <code>&lt;geometry/3D.ipp&gt;</code> is handled; and whether <code>./</code>, empty folder names (<code>//</code>) or case differences on Windows are allowed.</li>
+      <li>Whether <code>as</code> may follow <code>import X from …;</code>, and whether <code>protected</code> may stand before <code>import</code>.</li>
+      <li>Whether a module may import itself, whether the same module may be imported twice, whether two single imports may have the same name, and whether a short name clashes with a declaration of the importing module.</li>
+      <li>What holds when <code>import f from …;</code> names an overloaded function.</li>
+      <li>Whether a module passed on as a whole may be imported with <code>import m from "facade.ipp";</code>, what holds for chains and cycles of <code>export import</code>, and which visibility the <code>protected</code> declarations of a module passed on have.</li>
+      <li>Whether folders with the same path in the source folder and in a <code>--path</code> folder form one package, and whether the same path may exist in both.</li>
+    </ul>
   </div>
 
   <nav class="pager" aria-label="Chapter navigation">

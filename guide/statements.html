@@ -29,7 +29,7 @@ x--;         // subtracts 1 from x</code></pre>
   <p>Which expressions may stand on the left side of an assignment or a compound assignment, and as the operand of <code>++</code> and <code>--</code>, is not fixed yet, apart from these rules:</p>
   <ul>
     <li>A constant must not stand there.</li>
-    <li>A local variable, a parameter (also a <a href="variables.html#reference-parameters">reference parameter</a>) and a field may stand there, a field also when it is reached with <code>.</code> or <code>-&gt;</code>. Inside a <code>with</code> block, so may a variable that is passed to the block, under its name or under its <code>as</code> name.</li>
+    <li>A local variable, a parameter (also a <a href="variables.html#reference-parameters">reference parameter</a>) and a field may stand there, a field also when it is reached with <code>.</code> or <code>-&gt;</code>. Inside a <code>with</code> block, so may a variable that is passed to the block, under its name or under its <code>as</code> name. The name under which a method call passes its return value to a <code>with</code> block must not stand there (<a href="classes.html#the-with-block">chapter 8</a>).</li>
     <li><code>@p</code> and <code>p[i]</code> may stand there, where <code>p</code> is a pointer (<a href="pointers.html#address-and-value">chapter 7</a>). <code>@p = 7;</code> writes to the value <code>p</code> points to.</li>
     <li>An element <code>a[i]</code> of an array may stand there, except an element of a constant owned array (<a href="arrays.html#owned-arrays">chapter 6</a>).</li>
     <li>An owned array, <code>a.length</code> and <code>s[i]</code> of a <code>str</code> must not stand there (<a href="arrays.html#owned-arrays">chapter 6</a>).</li>
@@ -395,7 +395,7 @@ fn mistakes(bool c) {
   </ul>
 
   <h3 id="where-goto-may-jump">Where goto may jump</h3>
-  <p>A <code>goto</code> can jump anywhere in the same function, with one important exception: it must not skip the declaration of a local variable or local constant and land where the declared name is valid.</p>
+  <p>A <code>goto</code> can jump only within its own function. The most important rule: it must not skip the declaration of a local variable or local constant and land where the declared name is valid. It must not jump into a <code>with</code> block or a <code>synchronized</code> block either, and some jumps into and out of a <code>switch</code> or <code>match</code> are not fixed yet (table below).</p>
   <pre><code class="ipp">goto skip;
 i32 x = 1;
 skip:
@@ -411,6 +411,7 @@ x++;              // error at the goto: the jump to skip bypasses the declaratio
         <tr><td>past <code>i32 x = 1;</code> to a place where <code>x</code> is still valid</td><td class="no">no</td></tr>
         <tr><td>out of a <code>with</code> block</td><td class="ok">yes</td></tr>
         <tr><td>into a <code>with</code> block</td><td class="no">no – the context would not be set up</td></tr>
+        <tr><td>out of a <code>synchronized</code> block</td><td class="ok">yes</td></tr>
         <tr><td>into a <code>synchronized</code> block</td><td class="no">no – the lock would not be taken</td></tr>
         <tr><td>into a case clause of a <code>switch</code> or <code>match</code>, from one case clause into another of the same one, or out of a <code>switch</code> or <code>match</code> expression</td><td>not fixed yet</td></tr>
         <tr><td>into another function</td><td class="no">no</td></tr>
@@ -420,7 +421,7 @@ x++;              // error at the goto: the jump to skip bypasses the declaratio
   <p>A <code>goto</code> to a label that does not exist in its function is an error.</p>
 
   <h3 id="labeled-break-and-continue">Labeled break and continue</h3>
-  <p>A plain <code>break</code> only affects the innermost loop, <code>switch</code> or <code>match</code> around it, a plain <code>continue</code> only the innermost loop. To leave or continue an outer loop from inside a nested one, put a label in front of the outer loop and name it:</p>
+  <p>A plain <code>break</code> only affects the innermost loop, <code>switch</code> statement or <code>match</code> statement around it, a plain <code>continue</code> only the innermost loop. To leave or continue an outer loop from inside a nested one, put a label in front of the outer loop and name it:</p>
   <pre><code class="ipp">bool found = false;
 
 outer:
@@ -458,6 +459,7 @@ for (i32 i = 0; i &lt; 10; i++) {
     </table>
   </div>
   <p>The bit operators <code>&amp;</code>, <code>|</code>, <code>^</code> and the shifts and rotations <code>&lt;&lt;</code>, <code>&gt;&gt;</code>, <code>&lt;&lt;&lt;</code>, <code>&gt;&gt;&gt;</code> have <em>no</em> level at all (see below).</p>
+  <p>For <code>@</code> and <code>&amp;</code> in front of an operand, the table alone is not enough: their operand must be a single name or an expression in parentheses. <code>@p.x</code> and <code>&amp;a[i]</code> are errors, although level 1 would read them as <code>@(p.x)</code> and <code>&amp;(a[i])</code>. Write the parentheses yourself: <code>(@p).x</code>, <code>@(p.x)</code>, <code>&amp;(a[i])</code> (<a href="pointers.html#address-and-value">chapter 7</a>).</p>
 
   <h3 id="where-parentheses-are-required">Where parentheses are required</h3>
   <p>i++ only lets operators share an expression without parentheses when nobody has to remember a rule to read it. Everything else needs parentheses:</p>
