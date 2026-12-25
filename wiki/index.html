@@ -18,22 +18,44 @@
 <main class="wrap">
   <section>
     <p class="eyebrow">Developer wiki</p>
-    <h1>Working on the i++ compiler</h1>
-    <p class="lede">This wiki explains how the reference compiler for i++ is built: which parts it has, what each part does and why it is built that way. It is for developers who want to learn how the compiler works and find their way into the code.</p>
+    <h1>Working on the i++ compilers</h1>
+    <p class="lede">Two compilers for i++ are in development: a Java version and an LLVM version. This wiki explains how they are built: which parts a compiler has, what each part does and why it is built that way. So far it goes into detail only for the Java version. It is for developers who want to learn how the compilers work and find their way into the code.</p>
   </section>
 
   <h2 id="what-this-wiki-is">What this wiki is</h2>
-  <p>The reference compiler translates i++ source files into a Windows program (<code>.exe</code>, x86-64). It is written in Java and lives in the repository <a href="https://github.com/ippLang/CompilerInfrastructure">ippLang/CompilerInfrastructure</a>.</p>
-  <p>The wiki <strong>explains</strong>; it does not set rules. Two documents are binding:</p>
+  <p>The wiki is about two separate compilers and uses these names for them:</p>
   <ul>
-    <li>the <a href="https://github.com/ippLang/CompilerInfrastructure/blob/ipp-reference/src/main/java/org/example/compiler/frontend/ipp/ipp-Specification.md">i++ specification</a> (English) for the language itself, and</li>
-    <li>the <a href="https://github.com/ippLang/CompilerInfrastructure/blob/ipp-reference/docs/superpowers/specs/2026-10-28-ipp-reference-compiler-design.md">design of the reference compiler</a> (German) for how the compiler is built.</li>
+    <li><strong>Java version:</strong> the compiler written in Java, in the repository <a href="https://github.com/ippLang/CompilerInfrastructure">ippLang/CompilerInfrastructure</a>, branch <code>ipp-reference</code>. It is also called the <em>reference compiler</em>; both names mean the same compiler. The name does not make it a rule for the language: only the specification says what i++ is.</li>
+    <li><strong>LLVM version:</strong> the compiler written in C++ that uses LLVM, in the repository <a href="https://github.com/ippLang/ipp-llvm/tree/ipp-reference">ippLang/ipp-llvm</a>, also on a branch named <code>ipp-reference</code>. In spite of that name, it is not the reference compiler.</li>
+  </ul>
+  <p>The wiki <strong>explains</strong>; it does not set rules. These documents are binding:</p>
+  <ul>
+    <li>the <a href="https://github.com/ippLang/CompilerInfrastructure/blob/ipp-reference/src/main/java/org/example/compiler/frontend/ipp/ipp-Specification.md">i++ specification</a> (English) for the language itself, in both versions;</li>
+    <li>the <a href="https://github.com/ippLang/CompilerInfrastructure/blob/ipp-reference/docs/superpowers/specs/2026-10-28-ipp-reference-compiler-design.md">design of the reference compiler</a> (German) for how the Java version is built; the design of the LLVM version also adopts some parts of it by reference;</li>
+    <li>the <a href="https://github.com/ippLang/ipp-llvm/blob/ipp-reference/docs/entwurf.md">design of the LLVM version</a> (German) for how the LLVM version is built.</li>
   </ul>
   <p>Where this wiki and one of those documents say different things, the document applies, and the wiki is wrong.</p>
 
+  <h2 id="java-and-llvm-version">Java version and LLVM version</h2>
+  <p>Both versions are being developed side by side. On 25 December 2026, <strong>neither can compile an i++ program yet</strong>. The rows <em>Targets</em> and <em>Machine code</em> say what the design of each version plans.</p>
+  <div class="tbl">
+    <table>
+      <thead><tr><th></th><th>Java version</th><th>LLVM version</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Repository</strong></td><td><a href="https://github.com/ippLang/CompilerInfrastructure">CompilerInfrastructure</a></td><td><a href="https://github.com/ippLang/ipp-llvm/tree/ipp-reference">ipp-llvm</a></td></tr>
+        <tr><td><strong>Written in</strong></td><td>Java 21</td><td>C++20</td></tr>
+        <tr><td><strong>Targets</strong></td><td>Windows x86-64 (<code>.exe</code>)</td><td>Windows x86-64 (<code>.exe</code>) and Linux x86-64 (ELF)</td></tr>
+        <tr><td><strong>Machine code</strong></td><td>Its own IR, backend, object file writer and linker; no LLVM and no other external tools</td><td>It generates LLVM IR; LLVM optimises it and writes the object files, and LLVM's linker lld links them</td></tr>
+        <tr><td><strong>Status</strong></td><td>10 December 2026: build stage M0 (texts). The lexer is partly built, no stage is finished; see <a href="architecture.html#status">Status of the stages</a></td><td>25 December 2026: build stage M0 (setup). No part of the compiler exists yet, only a small program that checks the LLVM setup, and a test harness</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>The two versions share only the specification and the <code>.ipp</code> test files, <strong>no code</strong>. Both are kept in the repository of the Java version; the LLVM version uses them at one fixed commit.</p>
+  <p>The two projects are kept apart so that work on one does not disturb the other; the rules are in section 4.1 of the <a href="https://github.com/ippLang/ipp-llvm/blob/ipp-reference/docs/entwurf.md">design of the LLVM version</a>. A change in the Java version, also one to the specification or the tests, never reaches the LLVM version by itself: it is taken over on purpose, normally by moving that fixed commit. Work on the LLVM version changes nothing in the repository of the Java version.</p>
+
   <h2 id="how-to-read-it">How to read it</h2>
-  <p>Start with <a href="architecture.html">Architecture</a>. It shows the whole way from a source file to an <code>.exe</code>, one stage after the other, and says for every stage how far it is built today. The other pages go deeper into one stage or one topic each.</p>
-  <p>Most pages are still placeholders. Each one says what it will explain once it is written.</p>
+  <p>Start with <a href="architecture.html">Architecture</a>. It describes the Java version and shows the whole way from a source file to an <code>.exe</code>, one stage after the other, and says for every stage how far it is built today. The other pages go deeper into one stage or one topic each.</p>
+  <p>Most pages are still placeholders. Each one says what it will explain once it is written. So far, these pages are planned only for the Java version; about the LLVM version, the wiki has only the section <a href="#java-and-llvm-version">Java version and LLVM version</a> on this page.</p>
 
   <h2 id="pages">Pages</h2>
   <ol class="toc">
@@ -54,7 +76,7 @@
   </ol>
 
   <h2 id="sources">Sources</h2>
-  <p>The wiki describes the branch <code>ipp-reference</code> of the compiler repository. Every page with content says which state of the code it describes; placeholder pages describe nothing yet. The design document is in German; the wiki quotes it in English.</p>
+  <p>Except for the section <a href="#java-and-llvm-version">Java version and LLVM version</a>, the wiki describes the Java version so far, on the branch <code>ipp-reference</code> of its repository. The Architecture page says which state of the code it describes; placeholder pages describe nothing yet. The design documents of both versions are in German; the wiki quotes them in English.</p>
   <p>The language itself is explained in the <a href="../guide/index.html">i++ Language Guide</a>.</p>
 
   <nav class="pager" aria-label="Page navigation">

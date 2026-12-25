@@ -6,7 +6,7 @@
 // The search covers every page and section listed in CHAPTERS. The theme is shared with the guide.
 (function () {
   var CHAPTERS = [
-    ["index.html", "Overview", [["what-this-wiki-is", "What this wiki is"], ["how-to-read-it", "How to read it"], ["pages", "Pages"], ["sources", "Sources"]]],
+    ["index.html", "Overview", [["what-this-wiki-is", "What this wiki is"], ["java-and-llvm-version", "Java version and LLVM version"], ["how-to-read-it", "How to read it"], ["pages", "Pages"], ["sources", "Sources"]]],
     ["architecture.html", "Architecture", [["the-pipeline", "The pipeline"], ["status", "Status of the stages"], ["frontend", "Frontend"], ["analyzer", "Analyzer"], ["ir", "IR"], ["middle-end", "Middle end"], ["backend", "Backend x86-64"], ["object-files-and-linker", "Object files and linker"], ["runtime-and-standard-library", "Runtime and standard library"], ["driver", "Driver"], ["shared-building-blocks", "Shared building blocks"], ["build-stages", "Build stages"]]],
     ["getting-started.html", "Getting started", []],
     ["code-map.html", "Code map", []],
@@ -187,7 +187,7 @@
 
   var footer = document.createElement("footer");
   footer.className = "foot";
-  footer.innerHTML = "<div>i++ developer wiki · explains the reference compiler; the specification and the design are binding · " + esc(VERSION) + "</div>";
+  footer.innerHTML = "<div>i++ developer wiki · explains the compilers for i++, so far mainly the Java version; the specification and the design documents are binding · " + esc(VERSION) + "</div>";
   main.insertAdjacentElement("afterend", footer);
 
   // ---------- Chapter column: folding, drawer on small screens ----------

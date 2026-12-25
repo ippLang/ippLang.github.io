@@ -23,6 +23,11 @@
   </section>
 
   <div class="box">
+    <p class="label">Java version only</p>
+    <p>This page describes only the Java version, also called the reference compiler. "The compiler" and "the design" always mean that version here. The LLVM version has its own code and its own design, and it uses LLVM from the IR on; see <a href="index.html#java-and-llvm-version">Java version and LLVM version</a>.</p>
+  </div>
+
+  <div class="box">
     <p class="label">Source and state</p>
     <p>This page explains section 6 of the <a href="https://github.com/ippLang/CompilerInfrastructure/blob/ipp-reference/docs/superpowers/specs/2026-10-28-ipp-reference-compiler-design.md">design of the reference compiler</a> (German). The design is binding; where this page says something different, the design applies. The status of the stages describes the branch <code>ipp-reference</code> at commit <code>fe3eea1</code> (10 December 2026).</p>
   </div>
@@ -56,7 +61,7 @@
       </tbody>
     </table>
   </div>
-  <p>No stage is <em>built</em> yet. On 10 December 2026 the current build stage is M0, which updates the specification, the tests and the guide before code is written (see <a href="#build-stages">Build stages</a>). The current build stage is recorded in the file <code>src/test/resources/ipp/current-stage.txt</code> of the compiler repository.</p>
+  <p>No stage is <em>built</em> yet. On 10 December 2026 the current build stage is M0, which updates the specification, the tests and the guide before code is written (see <a href="#build-stages">Build stages</a>). The current build stage is recorded in the file <code>src/test/resources/ipp/current-stage.txt</code> of the repository of the Java version.</p>
 
   <h2 id="frontend">Frontend <span class="st partly">partly built</span></h2>
   <p>The frontend reads source files and turns them into a syntax tree. Its general interfaces (<code>Lexer</code>, <code>Preprocessor</code>, <code>Parser</code>, <code>SemanticAnalyzer</code>, <code>IrGenerator</code>, <code>Token</code>, <code>TokenStream</code>) are in <code>frontend</code>; the classes for i++ are in <code>frontend.ipp</code>.</p>
